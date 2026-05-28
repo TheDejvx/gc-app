@@ -1638,11 +1638,14 @@ function renderHistoryView(year) {
   else if (histActiveSubTab === 'mat') content = histMatHtml(hist);
   else content = '';
 
+  const scrambleToggleLabel = hist.scramble_enabled ? '⛳ 2v2: På' : '⛳ 2v2: Av';
+  const scrambleToggleStyle = hist.scramble_enabled ? 'color:#2d5a27;border-color:#2d5a27' : '';
   document.getElementById('history-content').innerHTML = `
     <div class="hist-info-bar">
       <span>🏌️ ${hist.course.name}</span>
       <span>Par ${hist.course.par}</span>
       <span>📅 ${hist.year}</span>
+      <button class="hist-lock-btn" style="${scrambleToggleStyle}" onclick="toggleHistScramble(${hist.year})">${scrambleToggleLabel}</button>
       <button class="hist-lock-btn" onclick="toggleHistLock(${hist.year})">${lockLabel}</button>
     </div>
     <div class="subtab-bar" style="border-bottom:2px solid #e8e8e8">${subtabBar}</div>
@@ -3346,6 +3349,14 @@ function newYear() {
 
   buildTabs(); switchTab('current'); buildSubTabs(); updateSubtitle(); render();
   markUnsaved();
+}
+
+function toggleHistScramble(year) {
+  const hist = (state.history || []).find(h => h.year == year);
+  if (!hist) return;
+  hist.scramble_enabled = !hist.scramble_enabled;
+  markUnsaved();
+  renderHistoryView(year);
 }
 
 function toggleHistLock(year) {

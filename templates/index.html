@@ -2827,10 +2827,21 @@ function renderScrambleReadonly(d, targetId) {
 // ══════════════════════════════════════════════
 //  SCRAMBLE RENDER
 // ══════════════════════════════════════════════
+function toggleCurrentScramble() {
+  state.scramble_enabled = !state.scramble_enabled;
+  markUnsaved();
+  render();
+}
+
 function renderScramble(d, targetId) {
   const el = document.getElementById(targetId || 'scramble-section');
   if (!el) return;
-  if (!state.scramble_enabled || !state.scramble_matches) { el.innerHTML = ''; return; }
+  const toggleLabel = state.scramble_enabled ? '⛳ 2v2: På' : '⛳ 2v2: Av';
+  const toggleStyle = state.scramble_enabled ? 'color:#2d5a27;border-color:#2d5a27' : '';
+  if (!state.scramble_enabled || !state.scramble_matches) {
+    el.innerHTML = `<div class="scramble-section"><div class="scramble-section-title">⛳ 2v2 Scramble · Nässjö GK <button class="hist-lock-btn" style="${toggleStyle}" onclick="toggleCurrentScramble()">${toggleLabel}</button></div></div>`;
+    return;
+  }
 
   const focusedId = document.activeElement ? document.activeElement.id : null;
   const focusedSel = (document.activeElement && document.activeElement.selectionStart !== undefined)
@@ -2966,7 +2977,7 @@ function renderScramble(d, targetId) {
 
   el.innerHTML = `
     <div class="scramble-section">
-      <div class="scramble-section-title">⛳ 2v2 Scramble · Nässjö GK</div>
+      <div class="scramble-section-title">⛳ 2v2 Scramble · Nässjö GK <button class="hist-lock-btn" style="${toggleStyle}" onclick="toggleCurrentScramble()">${toggleLabel}</button></div>
       ${cardsHtml}
     </div>`;
 

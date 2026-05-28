@@ -1416,27 +1416,49 @@ function computeStartlista(hist) {
     });
   });
   ranked.sort((a, b) => b._tot - a._tot);
+  ranked.forEach((p, i) => { p.rank = i + 1; });
 
-  const pairs = [];
-  const used = new Set();
-  for (let i = 0; i < ranked.length; i++) {
-    if (used.has(i)) continue;
-    let partner = -1;
-    for (let j = i + 1; j < ranked.length; j++) {
-      if (!used.has(j) && ranked[j].klanId !== ranked[i].klanId) { partner = j; break; }
-    }
-    // Fallback: pair with next available even if same klan
-    if (partner === -1) {
-      for (let j = i + 1; j < ranked.length; j++) {
-        if (!used.has(j)) { partner = j; break; }
+  const n = ranked.length;
+  const used = new Array(n).fill(false);
+
+  // Check that no klan owns more than half the remaining spots after removing idx1+idx2
+  function feasible(idx1, idx2) {
+    const counts = {};
+    let rem = 0;
+    for (let k = 0; k < n; k++) {
+      if (!used[k] && k !== idx1 && k !== idx2) {
+        counts[ranked[k].klanId] = (counts[ranked[k].klanId] || 0) + 1;
+        rem++;
       }
     }
-    used.add(i);
-    if (partner !== -1) used.add(partner);
-    pairs.push([
-      { ...ranked[i], rank: i + 1 },
-      partner !== -1 ? { ...ranked[partner], rank: partner + 1 } : null
-    ]);
+    const max = Math.max(0, ...Object.values(counts));
+    return max <= Math.ceil(rem / 2);
+  }
+
+  const pairs = [];
+  for (let i = 0; i < n; i++) {
+    if (used[i]) continue;
+    used[i] = true;
+    let partner = -1;
+    // Prefer first (highest-ranked) different-klan partner that keeps remainder feasible
+    for (let j = i + 1; j < n; j++) {
+      if (used[j] || ranked[j].klanId === ranked[i].klanId) continue;
+      if (feasible(i, j)) { partner = j; break; }
+    }
+    // Fallback: any different-klan partner
+    if (partner === -1) {
+      for (let j = i + 1; j < n; j++) {
+        if (!used[j] && ranked[j].klanId !== ranked[i].klanId) { partner = j; break; }
+      }
+    }
+    // Last resort: same klan (should never happen with equal-sized klans)
+    if (partner === -1) {
+      for (let j = i + 1; j < n; j++) {
+        if (!used[j]) { partner = j; break; }
+      }
+    }
+    if (partner !== -1) used[partner] = true;
+    pairs.push([ranked[i], partner !== -1 ? ranked[partner] : null]);
   }
   return pairs;
 }

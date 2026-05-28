@@ -3197,7 +3197,15 @@ function newYear() {
     course: JSON.parse(JSON.stringify(state.course)),
     klaner: JSON.parse(JSON.stringify(state.klaner)),
     kgolf_formula: state.kgolf_formula || 'scramble_plus_snitt',
-    locked: false
+    locked: false,
+    ...(state.scramble_enabled ? {
+      scramble_enabled: true,
+      scramble_course: state.scramble_course || null,
+      scramble_matches: JSON.parse(JSON.stringify(state.scramble_matches || [])),
+    } : {}),
+    ...(state.mat_och_dryck ? {
+      mat_och_dryck: JSON.parse(JSON.stringify(state.mat_och_dryck)),
+    } : {}),
   };
   if (!state.history) state.history = [];
   state.history.unshift(snapshot);

@@ -389,9 +389,10 @@
     .results-card {
       background: white;
       border-radius: 12px;
-      overflow: hidden;
+      overflow: clip;
       box-shadow: 0 2px 10px rgba(0,0,0,0.08);
     }
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .results-card h2 {
       padding: 13px 16px;
       background: #1a2e1a;
@@ -468,6 +469,7 @@
       margin-bottom: -2px;
       transition: color 0.15s, border-color 0.15s;
       white-space: nowrap;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       gap: 6px;
@@ -636,6 +638,7 @@
       margin-bottom: -2px;
       transition: color 0.15s, border-color 0.15s;
       white-space: nowrap;
+      flex-shrink: 0;
       font-family: inherit;
     }
     .subtab-btn:hover { color: #444; }
@@ -963,22 +966,26 @@
 
         <div class="results-card">
           <h2>🏆 GC Klan Placering</h2>
-          <table class="res-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th class="left">Klan</th>
-                <th title="Klan golf (scramble)">Golf</th>
-                <th title="Klan skytte">Skytte</th>
-                <th title="Klan dart">Dart</th>
-                <th title="2v2 Scramble poäng">Scramble</th>
-                <th>Totalt</th>
-              </tr>
-            </thead>
-            <tbody id="klan-body">
-              <tr><td colspan="6" style="text-align:center;color:#bbb;padding:24px;font-size:13px">Fyll i poäng ovan</td></tr>
-            </tbody>
-          </table>
+          <div class="table-scroll">
+            <table class="res-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th class="left">Klan</th>
+                  <th title="4-Man Scramble pts">4-Man</th>
+                  <th title="Snitt individuell golf">Snitt</th>
+                  <th title="Klan golf totalt">Golf</th>
+                  <th title="Klan skytte">Skytte</th>
+                  <th title="Klan dart">Dart</th>
+                  <th title="2v2 Scramble poäng">Scramble</th>
+                  <th>Totalt</th>
+                </tr>
+              </thead>
+              <tbody id="klan-body">
+                <tr><td colspan="9" style="text-align:center;color:#bbb;padding:24px;font-size:13px">Fyll i poäng ovan</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -1126,6 +1133,7 @@ let unsaved = false;
 let _autoSaveTimer = null;
 let activeTab = 'current';
 let activeSubTab = 'oversikt';
+let histActiveSubTab = 'oversikt';
 
 // ── Auth ──
 const _SESSION_KEY = 'gc_auth';
@@ -1362,7 +1370,7 @@ function switchTab(tab) {
   document.getElementById('save-status').style.display = (isCurrent && !state.locked) ? '' : 'none';
 
   applyLockUI();
-  if (!isCurrent) renderHistoryView(tab);
+  if (!isCurrent) { histActiveSubTab = 'oversikt'; renderHistoryView(tab); }
 }
 
 function buildSubTabs() {
@@ -1546,6 +1554,8 @@ function renderResultsHtml(klaner) {
       <tr>
         <td class="rank-num ${hasScore ? (rankCls[i]||'') : ''}">${hasScore ? i+1 : '–'}</td>
         <td class="left name-cell" style="color:${k.color}"><span class="klan-dot" style="background:${k.color}"></span>${k.name}</td>
+        <td class="pts-cell">${k._kgolfScramble !== null ? k._kgolfScramble : '–'}</td>
+        <td class="pts-cell">${k._indivGolfAvg !== null ? fmtN(k._indivGolfAvg) : '–'}</td>
         <td class="pts-cell">${k._kgolf !== null ? fmtN(k._kgolf) : '–'}</td>
         <td class="pts-cell">${k._ksky !== null ? fmtN(k._ksky) : '–'}</td>
         <td class="pts-cell">${k._kdart !== null ? fmtN(k._kdart) : '–'}</td>
@@ -1565,10 +1575,12 @@ function renderResultsHtml(klaner) {
       </div>
       <div class="results-card">
         <h2>🏆 GC Klan Placering</h2>
-        <table class="res-table">
-          <thead><tr><th>#</th><th class="left">Klan</th><th>Golf</th><th>Skytte</th><th>Dart</th>${showSCol ? '<th title="2v2 Scramble">Scramble</th>' : ''}<th>Totalt</th></tr></thead>
-          <tbody>${klanRows}</tbody>
-        </table>
+        <div class="table-scroll">
+          <table class="res-table">
+            <thead><tr><th>#</th><th class="left">Klan</th><th title="4-Man Scramble">4-Man</th><th title="Snitt golf">Snitt</th><th>Golf</th><th>Skytte</th><th>Dart</th>${showSCol ? '<th title="2v2 Scramble">Scramble</th>' : ''}<th>Totalt</th></tr></thead>
+            <tbody>${klanRows}</tbody>
+          </table>
+        </div>
       </div>
     </div>`;
 }
@@ -1577,13 +1589,50 @@ function renderHistoryView(year) {
   const hist = (state.history || []).find(h => h.year == year);
   if (!hist) return;
   const d = deriveData(hist);
-  const editable = !hist.locked;
 
+  const tabs = [
+    { id: 'oversikt',  label: '📊 Översikt' },
+    { id: 'golf',      label: '🏌️ Golf' },
+    { id: 'scramble4', label: '🏌️ 4-Man' },
+    { id: 'skytte',    label: '🔫 Skytte' },
+    { id: 'dart',      label: '🎯 Dart' },
+    { id: 'scramble',  label: '⛳ 2v2 Scramble' },
+    { id: 'mat',       label: '🍽️ Mat & Dryck' },
+  ];
+  const subtabBar = tabs.map(t =>
+    `<button class="subtab-btn${t.id === histActiveSubTab ? ' active' : ''}"
+      onclick="histActiveSubTab='${t.id}';renderHistoryView(${year})">${t.label}</button>`
+  ).join('');
+
+  const lockLabel = hist.locked ? '🔒 Låst' : '🔓 Olåst';
+
+  let content;
+  if (histActiveSubTab === 'oversikt')  content = histOversiktHtml(d, hist, year);
+  else if (histActiveSubTab === 'golf') content = `<main class="hist-main">${histGolfHtml(d)}</main>`;
+  else if (histActiveSubTab === 'scramble4') content = histScramble4Html(d);
+  else if (histActiveSubTab === 'skytte') content = `<main class="hist-main"><div class="runda-grid">${histSkytteHtml(d, hist)}</div>${histSkytteLbHtml(d)}</main>`;
+  else if (histActiveSubTab === 'dart') content = `<main class="hist-main">${histDartHtml(d)}</main>`;
+  else if (histActiveSubTab === 'scramble') content = `<main class="hist-main">${hist2v2ScrambleHtml(d, hist)}</main>`;
+  else if (histActiveSubTab === 'mat') content = histMatHtml(hist);
+  else content = '';
+
+  document.getElementById('history-content').innerHTML = `
+    <div class="hist-info-bar">
+      <span>🏌️ ${hist.course.name}</span>
+      <span>Par ${hist.course.par}</span>
+      <span>📅 ${hist.year}</span>
+      <button class="hist-lock-btn" onclick="toggleHistLock(${hist.year})">${lockLabel}</button>
+    </div>
+    <div class="subtab-bar" style="border-bottom:2px solid #e8e8e8">${subtabBar}</div>
+    <div>${content}</div>`;
+}
+
+function histOversiktHtml(d, hist, year) {
+  const editable = !hist.locked;
   const klanerHtml = d.klaner.map((klan, ki) => {
     const td = (val, field, pi) => editable
       ? `<td><input class="hist-inp" value="${val ?? ''}" oninput="onHistField(${hist.year},${ki},${pi},'${field}',this.value)" onblur="renderHistoryView(${hist.year})"></td>`
       : `<td>${val !== null && val !== undefined ? (field === 'hcp' ? fmtN(val,1) : val) : '–'}</td>`;
-
     const playerRows = klan.spelare.map((p, pi) => `
       <tr>
         <td>${p.namn}</td>
@@ -1594,52 +1643,349 @@ function renderHistoryView(year) {
         ${td(p.dart, 'dart', pi)}
         <td class="hist-tot" style="color:${klan.color}">${p._tot !== null ? fmtN(p._tot) : '–'}</td>
       </tr>`).join('');
-
     const klanSlagCell = editable
       ? `<input class="hist-inp" value="${klan.klan_slag ?? ''}" oninput="onHistKlanField(${hist.year},${ki},'klan_slag',this.value)" onblur="renderHistoryView(${hist.year})">`
       : (klan.klan_slag !== null ? klan.klan_slag : '–');
-
     return `
-    <div class="klan-card">
-      <div class="klan-header" style="background:${klan.color}">
-        <h2>${klan.name}</h2>
-        <div class="klan-badge-total">
-          <div class="tot-num">${klan._ktot !== null ? fmtN(klan._ktot) : '–'}</div>
-          <div class="tot-label">klan total</div>
+      <div class="klan-card">
+        <div class="klan-header" style="background:${klan.color}">
+          <h2>${klan.name}</h2>
+          <div class="klan-badge-total">
+            <div class="tot-num">${klan._ktot !== null ? fmtN(klan._ktot) : '–'}</div>
+            <div class="tot-label">klan total</div>
+          </div>
         </div>
-      </div>
-      <table class="hist-player-table">
-        <thead><tr><th>Namn</th><th>HCP</th><th>Slag</th><th>Golf</th><th>Skytte</th><th>Dart</th><th>Total</th></tr></thead>
-        <tbody>${playerRows}</tbody>
-      </table>
-      <div class="klan-scramble">
-        <div class="scramble-stats">
-          ${klan.klan_slag !== null || editable ? `<div class="stat-pill"><span class="s-label">Klan slag</span><span class="s-val">${klanSlagCell}</span></div>` : ''}
-          ${klan._khRaw !== null ? `<div class="stat-pill"><span class="s-label">Klan HCP</span><span class="s-val">${fmtN(klan._khRaw)}</span></div>` : ''}
-          ${klan._kslope !== null ? `<div class="stat-pill"><span class="s-label">Slope</span><span class="s-val">${klan._kslope}</span></div>` : ''}
-          ${klan._kgolfScramble !== null ? `<div class="stat-pill"><span class="s-label">Scramble</span><span class="s-val">${klan._kgolfScramble}</span></div>` : ''}
-          ${klan._indivGolfAvg !== null ? `<div class="stat-pill"><span class="s-label">Snitt golf</span><span class="s-val">${fmtN(klan._indivGolfAvg)}</span></div>` : ''}
-          ${klan._kgolf !== null ? `<div class="stat-pill"><span class="s-label">Golf tot</span><span class="s-val">${fmtN(klan._kgolf)}</span></div>` : ''}
-          ${klan._ksky !== null ? `<div class="stat-pill"><span class="s-label">Skytte</span><span class="s-val">${fmtN(klan._ksky)}</span></div>` : ''}
-          ${klan._kdart !== null ? `<div class="stat-pill"><span class="s-label">Dart</span><span class="s-val">${fmtN(klan._kdart)}</span></div>` : ''}
-          ${klan._ktot !== null ? `<div class="stat-pill total-pill"><span class="s-label">Total</span><span class="s-val">${fmtN(klan._ktot)}</span></div>` : ''}
+        <table class="hist-player-table">
+          <thead><tr><th>Namn</th><th>HCP</th><th>Slag</th><th>Golf</th><th>Skytte</th><th>Dart</th><th>Total</th></tr></thead>
+          <tbody>${playerRows}</tbody>
+        </table>
+        <div class="klan-scramble">
+          <div class="scramble-stats">
+            ${klan.klan_slag !== null || editable ? `<div class="stat-pill"><span class="s-label">Klan slag</span><span class="s-val">${klanSlagCell}</span></div>` : ''}
+            ${klan._khRaw !== null ? `<div class="stat-pill"><span class="s-label">Klan HCP</span><span class="s-val">${fmtN(klan._khRaw)}</span></div>` : ''}
+            ${klan._kslope !== null ? `<div class="stat-pill"><span class="s-label">Slope</span><span class="s-val">${klan._kslope}</span></div>` : ''}
+            ${klan._kgolfScramble !== null ? `<div class="stat-pill"><span class="s-label">Scramble</span><span class="s-val">${klan._kgolfScramble}</span></div>` : ''}
+            ${klan._indivGolfAvg !== null ? `<div class="stat-pill"><span class="s-label">Snitt golf</span><span class="s-val">${fmtN(klan._indivGolfAvg)}</span></div>` : ''}
+            ${klan._kgolf !== null ? `<div class="stat-pill"><span class="s-label">Golf tot</span><span class="s-val">${fmtN(klan._kgolf)}</span></div>` : ''}
+            ${klan._ksky !== null ? `<div class="stat-pill"><span class="s-label">Skytte</span><span class="s-val">${fmtN(klan._ksky)}</span></div>` : ''}
+            ${klan._kdart !== null ? `<div class="stat-pill"><span class="s-label">Dart</span><span class="s-val">${fmtN(klan._kdart)}</span></div>` : ''}
+            ${klan._ktot !== null ? `<div class="stat-pill total-pill"><span class="s-label">Total</span><span class="s-val">${fmtN(klan._ktot)}</span></div>` : ''}
+          </div>
         </div>
-      </div>
-    </div>`;
+      </div>`;
   }).join('');
-
-  const lockLabel = hist.locked ? '🔒 Låst' : '🔓 Olåst';
-  document.getElementById('history-content').innerHTML = `
-    <div class="hist-info-bar">
-      <span>🏌️ ${hist.course.name}</span>
-      <span>Par ${hist.course.par}</span>
-      <span>📅 ${hist.year}</span>
-      <button class="hist-lock-btn" onclick="toggleHistLock(${hist.year})">${lockLabel}</button>
-    </div>
+  return `
     <main class="hist-main">
       <div class="klaner-grid">${klanerHtml}</div>
       ${renderResultsHtml(d.klaner)}
     </main>`;
+}
+
+function histGolfHtml(d) {
+  return d.klaner.map(klan => {
+    const playerRows = klan.spelare.map(p => `
+      <tr>
+        <td class="stt-name">${p.namn}</td>
+        <td>${p._hcp !== null ? fmtN(p._hcp, 1) : '–'}</td>
+        <td>${p._slag !== null ? p._slag : '–'}</td>
+        <td class="stt-calc">${p._shcp !== null ? p._shcp : '–'}</td>
+        <td class="stt-calc green">${p._golf !== null ? p._golf : '–'}</td>
+      </tr>`).join('');
+    return `
+      <div class="klan-card" style="margin-bottom:14px">
+        <div class="klan-header" style="background:${klan.color}">
+          <h2>${klan.name}</h2>
+          <div class="klan-badge-total">
+            <div class="tot-num">${klan._kgolf !== null ? fmtN(klan._kgolf) : '–'}</div>
+            <div class="tot-label">golf total</div>
+          </div>
+        </div>
+        <div style="padding:14px 16px">
+          <table class="sport-tab-table">
+            <thead><tr>
+              <th class="left">Spelare</th><th>HCP</th><th>Slag</th>
+              <th>SHcp</th><th class="green">Golf pts</th>
+            </tr></thead>
+            <tbody>${playerRows}</tbody>
+          </table>
+          <div class="scramble-stats" style="margin-top:10px">
+            ${klan.klan_slag !== null ? `<div class="stat-pill"><span class="s-label">Klan slag</span><span class="s-val">${klan.klan_slag}</span></div>` : ''}
+            ${klan._kgolfScramble !== null ? `<div class="stat-pill"><span class="s-label">4-Man pts</span><span class="s-val">${klan._kgolfScramble}</span></div>` : ''}
+            ${klan._indivGolfAvg !== null ? `<div class="stat-pill"><span class="s-label">Snitt golf</span><span class="s-val">${fmtN(klan._indivGolfAvg)}</span></div>` : ''}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function histScramble4Html(d) {
+  const cards = d.klaner.map(k => {
+    const grossSlug = k.klan_scramble_gross !== null && k.klan_scramble_gross !== undefined
+      ? k.klan_scramble_gross : (k.klan_slag !== null ? k.klan_slag : '–');
+    return `
+      <div class="klan-card" style="margin-bottom:14px">
+        <div class="klan-header" style="background:${k.color || '#555'}">
+          <span class="klan-name">${k.name}</span>
+        </div>
+        <div style="padding:16px">
+          <table class="sport-tab-table">
+            <thead><tr>
+              <th class="left">Brutto slag</th>
+              <th>Klan HCP</th>
+              <th>Spelhandicap</th>
+              <th>Netto slag</th>
+              <th class="green">Golf pts</th>
+            </tr></thead>
+            <tbody><tr>
+              <td>${grossSlug}</td>
+              <td>${k._khRaw !== null ? fmtN(k._khRaw) : '–'}</td>
+              <td>${k._kslope !== null ? k._kslope : '–'}</td>
+              <td class="stt-calc">${k._kslag_net !== null ? k._kslag_net : '–'}</td>
+              <td class="stt-calc green">${k._kgolfScramble !== null ? k._kgolfScramble : '–'}</td>
+            </tr></tbody>
+          </table>
+        </div>
+      </div>`;
+  }).join('');
+  return `<main style="padding:16px 14px 60px;max-width:900px;margin:0 auto">
+    <h2 style="margin-bottom:16px;font-size:18px">4-Man Scramble</h2>${cards}</main>`;
+}
+
+function histSkytteHtml(d, hist) {
+  const allPlayers = [];
+  d.klaner.forEach((klan, ki) => klan.spelare.forEach((p, pi) => {
+    allPlayers.push({ ...p, klanColor: klan.color, ki, pi });
+  }));
+  const withGolf    = allPlayers.filter(p => p._golf !== null).sort((a,b) => b._golf - a._golf);
+  const withoutGolf = allPlayers.filter(p => p._golf === null);
+  const ordered     = [...withGolf, ...withoutGolf];
+  ordered.forEach((p, i) => { p._shootPos = i; });
+
+  return Array.from({ length: SKYTTE_NUM_ROUNDS }, (_, ri) => {
+    const rows = ordered.map(p => {
+      const vapenIdx = (p._shootPos + ri) % SKYTTE_VAPEN.length;
+      const rounds   = (hist.klaner[p.ki].spelare[p.pi].skytte_rounds) || [];
+      const val      = rounds[ri] !== null && rounds[ri] !== undefined ? rounds[ri] : '–';
+      const posColor = p._shootPos === 0 ? '#f9a825' : p._shootPos === 1 ? '#90a4ae' : p._shootPos === 2 ? '#a1887f' : '#bbb';
+      return `<tr>
+        <td class="runda-pos" style="color:${posColor}">${p._shootPos + 1}</td>
+        <td class="stt-name"><span class="klan-dot" style="background:${p.klanColor}"></span>${p.namn}</td>
+        <td><span class="skytte-vapen v${vapenIdx}">${SKYTTE_VAPEN[vapenIdx]}</span></td>
+        <td class="stt-calc green">${val}</td>
+      </tr>`;
+    }).join('');
+    return `
+      <div class="runda-card">
+        <div class="runda-header">
+          <span class="runda-label">Runda ${ri + 1}</span>
+        </div>
+        <table class="sport-tab-table">
+          <thead><tr>
+            <th class="runda-pos-th">#</th>
+            <th class="left">Spelare</th>
+            <th>Vapen</th>
+            <th class="green">Duvor</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }).join('');
+}
+
+function histSkytteLbHtml(d) {
+  const allP = d.klaner.flatMap(klan =>
+    klan.spelare.map(p => ({ ...p, klanColor: klan.color }))
+  );
+  const ranked = [
+    ...allP.filter(p => p._sky !== null).sort((a,b) => b._sky - a._sky),
+    ...allP.filter(p => p._sky === null),
+  ];
+  const rankCls = ['gold','silver','bronze'];
+  const rows = ranked.map((p,i) => {
+    const hasScore = p._sky !== null;
+    return `<tr>
+      <td class="rank-num ${hasScore ? (rankCls[i]||'') : ''}">${hasScore ? i+1 : '–'}</td>
+      <td class="left name-cell"><span class="klan-dot" style="background:${p.klanColor}"></span>${p.namn}</td>
+      <td class="total-cell">${hasScore ? p._sky + ' pts' : '–'}</td>
+    </tr>`;
+  }).join('');
+  return `
+    <div class="results-grid" style="margin-top:16px">
+      <div class="results-card">
+        <h2>🎯 Skytte Placering</h2>
+        <table class="res-table">
+          <thead><tr><th>#</th><th class="left">Namn</th><th>Skytte pts</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function histDartHtml(d) {
+  const allPlayers = [];
+  d.klaner.forEach((klan, ki) => klan.spelare.forEach((p, pi) => {
+    allPlayers.push({ ...p, klanColor: klan.color, ki, pi });
+  }));
+  const withTot    = allPlayers.filter(p => p._tot !== null).sort((a, b) => a._tot - b._tot);
+  const withoutTot = allPlayers.filter(p => p._tot === null);
+  const ordered    = [...withTot, ...withoutTot];
+  const n          = ordered.length;
+  const rows = ordered.map((p, i) => {
+    const revI = n - 1 - i;
+    const posColor = revI === 0 ? '#f9a825' : revI === 1 ? '#90a4ae' : revI === 2 ? '#a1887f' : '#bbb';
+    return `<tr>
+      <td class="runda-pos" style="color:${posColor}">${i + 1}</td>
+      <td class="stt-name"><span class="klan-dot" style="background:${p.klanColor}"></span>${p.namn}</td>
+      <td style="font-size:11px;color:#aaa;text-align:center">${p._tot !== null ? fmtN(p._tot) + ' pts' : '–'}</td>
+      <td class="stt-calc">${p._dart !== null ? p._dart : '–'}</td>
+      <td class="stt-calc green">${p._dpts !== null ? fmtN(p._dpts) : '–'}</td>
+    </tr>`;
+  }).join('');
+  return `
+    <div class="runda-card">
+      <div class="runda-header">
+        <span class="runda-label">Startordning Dart</span>
+        <span class="runda-total">Sämst placerad i GC startar först</span>
+      </div>
+      <table class="sport-tab-table">
+        <thead><tr>
+          <th class="runda-pos-th">#</th>
+          <th class="left">Spelare</th>
+          <th>GC Totalt</th>
+          <th>Poäng (0–50)</th>
+          <th class="green">Dart pts</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    ${sportLeaderboardHtml(d, 'dart')}`;
+}
+
+function hist2v2ScrambleHtml(d, hist) {
+  if (!hist.scramble_enabled || !hist.scramble_matches) {
+    return '<p style="padding:24px;color:#888;text-align:center">Ingen 2v2 Scramble data för detta år.</p>';
+  }
+  const klanMap = {};
+  d.klaner.forEach(k => { klanMap[k.id] = k; });
+  function getHcp(klan, name) {
+    if (!name) return null;
+    const p = klan.spelare.find(s => s.namn === name);
+    return p ? parseNum(p.hcp) : null;
+  }
+  function ptsChip(pts) {
+    if (pts === null) return `<span class="pts-chip">–</span>`;
+    const cls = pts === 2 ? 'win' : pts === 0 ? 'loss' : 'draw';
+    return `<span class="pts-chip ${cls}">${fmtN(pts, 1)}</span>`;
+  }
+  const cardsHtml = hist.scramble_matches.map((match, mi) => {
+    const kA = klanMap[match.klanA], kB = klanMap[match.klanB];
+    if (!kA || !kB) return '';
+    const pA = match.playersA || [null, null];
+    const pB = match.playersB || [null, null];
+    const hcpA = [getHcp(kA, pA[0]), getHcp(kA, pA[1])];
+    const hcpB = [getHcp(kB, pB[0]), getHcp(kB, pB[1])];
+    const teamHcpA = (hcpA[0] !== null && hcpA[1] !== null) ? scrambleTeamHcpObj(hcpA[0], hcpA[1]) : null;
+    const teamHcpB = (hcpB[0] !== null && hcpB[1] !== null) ? scrambleTeamHcpObj(hcpB[0], hcpB[1]) : null;
+    const rounds = match.rounds || [{scoreA:null,scoreB:null},{scoreA:null,scoreB:null}];
+    const results = rounds.map((r, ri) =>
+      scrambleRoundResult(parseInt2(r.scoreA), parseInt2(r.scoreB),
+        ri === 0 ? teamHcpA?.front : teamHcpA?.back,
+        ri === 0 ? teamHcpB?.front : teamHcpB?.back));
+    const hasAny = results.some(r => r.ptsA !== null);
+    const totA = results.reduce((s, r) => r.ptsA !== null ? s + r.ptsA : s, 0);
+    const totB = results.reduce((s, r) => r.ptsB !== null ? s + r.ptsB : s, 0);
+    const roundsHtml = rounds.map((r, ri) => {
+      const res = results[ri];
+      const hcpLabel = ri === 0
+        ? `HCP: ${teamHcpA?.front ?? '–'} vs ${teamHcpB?.front ?? '–'}`
+        : `HCP: ${teamHcpA?.back ?? '–'} vs ${teamHcpB?.back ?? '–'}`;
+      return `
+        <div class="scramble-round-row">
+          <span class="scramble-round-label">R${ri + 1} (${ri === 0 ? 'Ut' : 'In'})<span class="scramble-round-hcp">${hcpLabel}</span></span>
+          <span style="min-width:36px;text-align:center;font-weight:700">${r.scoreA !== null ? r.scoreA : '–'}</span>
+          <span class="scramble-vs-lbl">vs</span>
+          <span style="min-width:36px;text-align:center;font-weight:700">${r.scoreB !== null ? r.scoreB : '–'}</span>
+          <div class="scramble-pts-pair">${ptsChip(res.ptsA)}${ptsChip(res.ptsB)}</div>
+        </div>`;
+    }).join('');
+    const playerListA = pA.filter(Boolean).join(' & ') || '–';
+    const playerListB = pB.filter(Boolean).join(' & ') || '–';
+    return `
+      <div class="scramble-matchup-card">
+        <div class="scramble-matchup-header">
+          <span class="klan-dot" style="background:${kA.color}"></span>${kA.name}
+          <span class="vs-sep">vs</span>
+          <span class="klan-dot" style="background:${kB.color}"></span>${kB.name}
+        </div>
+        <div style="display:flex;gap:16px;padding:10px 16px;flex-wrap:wrap;font-size:13px">
+          <span style="color:${kA.color};font-weight:700">${playerListA}</span>
+          <span style="color:${kB.color};font-weight:700">${playerListB}</span>
+        </div>
+        <div class="scramble-rounds-section">${roundsHtml}</div>
+        <div class="scramble-total-bar">
+          <div class="total-bar-side">
+            <span class="klan-dot" style="background:${kA.color}"></span>
+            <span class="total-bar-pts" style="color:${kA.color}">${hasAny ? fmtN(totA,1) : '–'}</span>
+            <span class="total-bar-lbl">poäng</span>
+          </div>
+          <div class="total-bar-vs">Totalt</div>
+          <div class="total-bar-side right">
+            <span class="total-bar-lbl">poäng</span>
+            <span class="total-bar-pts" style="color:${kB.color}">${hasAny ? fmtN(totB,1) : '–'}</span>
+            <span class="klan-dot" style="background:${kB.color}"></span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+  return `
+    <div class="scramble-section">
+      <div class="scramble-section-title">⛳ 2v2 Scramble · Nässjö GK</div>
+      ${cardsHtml}
+    </div>`;
+}
+
+function histMatHtml(hist) {
+  const md = hist.mat_och_dryck;
+  if (!md) return '<p style="padding:24px;color:#888;text-align:center">Ingen Mat och Dryck data för detta år.</p>';
+  const flakSz = md.dryck?.flak_storlek || 24;
+  const ol = md.dryck?.ol || [];
+  const ovrigt = md.dryck?.ovrigt || [];
+  const matLists = md.mat && !Array.isArray(md.mat) ? md.mat : { frukost: [], lunch: [], middag: [] };
+  const olRows = ol.map(r => {
+    const summa = (parseNum(r.pris) || 0) * (parseNum(r.antal_flak) || 0) * flakSz;
+    return `<tr><td>${r.namn || '–'}</td><td>${r.pris || '–'}</td><td>${r.antal_flak || '–'}</td><td>${fmtN(summa, 1)}</td></tr>`;
+  }).join('');
+  const ovRows = ovrigt.map(r => {
+    const summa = (parseNum(r.pris) || 0) * (parseNum(r.antal) || 0);
+    return `<tr><td>${r.namn || '–'}</td><td>${r.pris || '–'}</td><td>${r.antal || '–'}</td><td>${fmtN(summa, 1)}</td></tr>`;
+  }).join('');
+  function matListHtml(key, label) {
+    const items = (matLists[key] || []);
+    if (!items.length) return '';
+    return `<section class="md-section">
+      <h2 class="md-heading">${label}</h2>
+      ${items.map(r => `<div class="mat-row"><span style="margin-left:8px;${r.klar ? 'text-decoration:line-through;color:#aaa' : ''}">${r.vara}${r.antal ? ' × ' + r.antal : ''}</span></div>`).join('')}
+    </section>`;
+  }
+  return `<main class="tab-main">
+    <section class="md-section">
+      <h2 class="md-heading">🍺 Öl GC (${flakSz} burkar/flak)</h2>
+      <table class="md-table">
+        <thead><tr><th>Namn</th><th>Pris/burk</th><th>Antal flak</th><th>Summa</th></tr></thead>
+        <tbody>${olRows}</tbody>
+      </table>
+    </section>
+    <section class="md-section">
+      <h2 class="md-heading">🍷 Övrigt</h2>
+      <table class="md-table">
+        <thead><tr><th>Namn</th><th>Pris/st</th><th>Antal</th><th>Summa</th></tr></thead>
+        <tbody>${ovRows}</tbody>
+      </table>
+    </section>
+    ${matListHtml('frukost', '🍳 Frukost')}
+    ${matListHtml('lunch', '🥗 Lunch')}
+    ${matListHtml('middag', '🍽️ Middag')}
+  </main>`;
 }
 
 // ══════════════════════════════════════════════
@@ -2213,6 +2559,8 @@ function renderResults(d) {
         <td class="left name-cell" style="color:${k.color}">
           <span class="klan-dot" style="background:${k.color}"></span>${k.name}
         </td>
+        <td class="pts-cell">${k._kgolfScramble !== null ? k._kgolfScramble : '–'}</td>
+        <td class="pts-cell">${k._indivGolfAvg !== null ? fmtN(k._indivGolfAvg) : '–'}</td>
         <td class="pts-cell">${k._kgolf !== null ? fmtN(k._kgolf) : '–'}</td>
         <td class="pts-cell">${k._ksky !== null ? fmtN(k._ksky) : '–'}</td>
         <td class="pts-cell">${k._kdart !== null ? fmtN(k._kdart) : '–'}</td>

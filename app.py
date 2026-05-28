@@ -70,6 +70,16 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/favicon.ico')
+def favicon_ico():
+    return send_from_directory('static', 'favicon.ico', mimetype='image/x-icon')
+
+
+@app.route('/favicon.png')
+def favicon_png():
+    return send_from_directory('static', 'favicon.png', mimetype='image/png')
+
+
 @app.route('/manifest.json')
 def manifest():
     return send_from_directory('static', 'manifest.json', mimetype='application/manifest+json')

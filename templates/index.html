@@ -10,6 +10,8 @@
   <meta name="apple-mobile-web-app-title" content="GC">
   <meta name="theme-color" content="#2d5a27">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1639,7 +1641,7 @@ function histOversiktHtml(d, hist, year) {
         ${td(p.hcp, 'hcp', pi)}
         ${td(p.slag, 'slag', pi)}
         <td>${p._golf !== null ? p._golf : '–'}</td>
-        ${td(p.skytte, 'skytte', pi)}
+        ${td(p._sky, 'skytte', pi)}
         ${td(p.dart, 'dart', pi)}
         <td class="hist-tot" style="color:${klan.color}">${p._tot !== null ? fmtN(p._tot) : '–'}</td>
       </tr>`).join('');

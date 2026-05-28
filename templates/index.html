@@ -978,7 +978,7 @@
                   <th title="Snitt singel golf">Snitt singel golf</th>
                   <th title="Klan skytte">Skytte</th>
                   <th title="Klan dart">Dart</th>
-                  <th title="2v2 Scramble poäng">2-man scramble</th>
+                  <th id="klan-scramble-th" title="2v2 Scramble poäng">2-man scramble</th>
                   <th>Totalt</th>
                 </tr>
               </thead>
@@ -1570,7 +1570,7 @@ function renderResultsHtml(klaner, scrambleEnabled = false) {
     ...klaner.filter(k => k._ktot !== null).sort((a,b) => b._ktot - a._ktot),
     ...klaner.filter(k => k._ktot === null),
   ];
-  const showSCol = scrambleEnabled || sortedK.some(k => (k._scramblePts || 0) > 0);
+  const showSCol = !!scrambleEnabled;
   const klanRows = sortedK.map((k, i) => {
     const hasScore = k._ktot !== null;
     return `
@@ -1638,11 +1638,15 @@ function renderHistoryView(year) {
   else if (histActiveSubTab === 'mat') content = histMatHtml(hist);
   else content = '';
 
+  const hasScramble = !!(hist.scramble_matches && hist.scramble_matches.length);
   const scrambleToggleLabel = hist.scramble_enabled ? '⛳ 2v2: På' : '⛳ 2v2: Av';
   const scrambleToggleStyle = hist.scramble_enabled ? 'color:#2d5a27;border-color:#2d5a27' : '';
+  const scrambleToggleBtn = hasScramble
+    ? ` <button class="hist-lock-btn" style="${scrambleToggleStyle}" onclick="toggleHistScramble(${hist.year})">${scrambleToggleLabel}</button>`
+    : '';
   document.getElementById('history-content').innerHTML = `
     <div class="hist-info-bar">
-      <span>🏌️ ${hist.course.name} <button class="hist-lock-btn" style="${scrambleToggleStyle}" onclick="toggleHistScramble(${hist.year})">${scrambleToggleLabel}</button></span>
+      <span>🏌️ ${hist.course.name}${scrambleToggleBtn}</span>
       <span>Par ${hist.course.par}</span>
       <span>📅 ${hist.year}</span>
       <button class="hist-lock-btn" onclick="toggleHistLock(${hist.year})">${lockLabel}</button>
@@ -2648,6 +2652,8 @@ function renderResults(d) {
   ];
   const klanBody = document.getElementById('klan-body');
   const showScrambleCol = !!d.scramble_enabled;
+  const scrambleTh = document.getElementById('klan-scramble-th');
+  if (scrambleTh) scrambleTh.style.display = showScrambleCol ? '' : 'none';
   klanBody.innerHTML = klanerSorted.map((k, i) => {
     const hasScore = k._ktot !== null;
     return `
@@ -2836,10 +2842,12 @@ function toggleCurrentScramble() {
 function renderScramble(d, targetId) {
   const el = document.getElementById(targetId || 'scramble-section');
   if (!el) return;
+  const hasMatches = !!(state.scramble_matches && state.scramble_matches.length);
   const toggleLabel = state.scramble_enabled ? '⛳ 2v2: På' : '⛳ 2v2: Av';
   const toggleStyle = state.scramble_enabled ? 'color:#2d5a27;border-color:#2d5a27' : '';
+  const toggleBtn = hasMatches ? ` <button class="hist-lock-btn" style="${toggleStyle}" onclick="toggleCurrentScramble()">${toggleLabel}</button>` : '';
   if (!state.scramble_enabled || !state.scramble_matches) {
-    el.innerHTML = `<div class="scramble-section"><div class="scramble-section-title">⛳ 2v2 Scramble · Nässjö GK <button class="hist-lock-btn" style="${toggleStyle}" onclick="toggleCurrentScramble()">${toggleLabel}</button></div></div>`;
+    el.innerHTML = `<div class="scramble-section"><div class="scramble-section-title">⛳ 2v2 Scramble · Nässjö GK${toggleBtn}</div></div>`;
     return;
   }
 
@@ -2977,7 +2985,7 @@ function renderScramble(d, targetId) {
 
   el.innerHTML = `
     <div class="scramble-section">
-      <div class="scramble-section-title">⛳ 2v2 Scramble · Nässjö GK <button class="hist-lock-btn" style="${toggleStyle}" onclick="toggleCurrentScramble()">${toggleLabel}</button></div>
+      <div class="scramble-section-title">⛳ 2v2 Scramble · Nässjö GK${toggleBtn}</div>
       ${cardsHtml}
     </div>`;
 

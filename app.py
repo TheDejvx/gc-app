@@ -1018,8 +1018,27 @@ def score_hole():
             return _auth_error()
         p['holes'][h] = strokes
         recompute_player(p)
-        par = int(course_holes(data)[h].get('par') or 4)
-        label = score_label(strokes, par) if strokes is not None else None
+        # Pushes for a hole wait until the boll moves on to the next hole (/api/score/hole-done), so a
+        # score that is still being set doesn't go out. Entering a later hole counts as moving on.
+        pushes += _hole_pushes(data, klan, p, range(h))
+        if p.get('slag') is None:   # a finished card waits for "Runda klar" so its birdie comes first
+            pushes += check_events(data)
+        save_data(data)
+        result = {'status': 'ok', 'holes': p['holes'], 'slag': p.get('slag')}
+    queue_pushes(pushes)
+    return jsonify(result)
+
+
+def _hole_pushes(data, klan, p, holes):
+    """Birdie/eagle/albatross/HIO pushes for the given hole indexes of one player, once each."""
+    pushes = []
+    ch = course_holes(data)
+    for h in holes:
+        strokes = (p.get('holes') or [None] * HOLES)[h]
+        if strokes is None:
+            continue
+        par = int(ch[h].get('par') or 4)
+        label = score_label(strokes, par)
         if label and _notify_once(data, f'score:{data.get("year")}:{p["namn"]}:{h + 1}:{label}'):
             title, word = SCORE_LABELS[label]
             hidden = h in HIDDEN_HOLES and not data.get('holes_revealed')
@@ -1029,11 +1048,38 @@ def score_hole():
                 'tag': f'score-{p["namn"]}-{h + 1}',
                 'usernames': users_for_players(data, boll_of(data, p['namn'])) if hidden else None,
             })
+    return pushes
+
+
+@app.route('/api/score/hole-done', methods=['POST'])
+def score_hole_done():
+    """The boll has left a hole (next hole, or "Runda klar" on 18): send the pushes for that hole
+    and the ones before it that haven't gone out yet."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        h = int(payload.get('hole'))
+    except (TypeError, ValueError):
+        return _err('Ogiltigt hål')
+    if not 1 <= h <= HOLES:
+        return _err('Ogiltigt hål')
+    names = payload.get('players')
+    if not isinstance(names, list) or not names:
+        return _err('Inga spelare')
+    pushes = []
+    with _data_lock:
+        data = load_data()
+        user = _require_login(data)
+        if not user:
+            return _auth_error()
+        allowed = None if user.get('is_admin') else set(boll_of(data, user.get('player')))
+        for namn in names[:12]:
+            klan, p = _find_player(data, namn)
+            if p and (allowed is None or p.get('namn') in allowed):
+                pushes += _hole_pushes(data, klan, p, range(h))
         pushes += check_events(data)
         save_data(data)
-        result = {'status': 'ok', 'holes': p['holes'], 'slag': p.get('slag')}
     queue_pushes(pushes)
-    return jsonify(result)
+    return jsonify({'status': 'ok', 'sent': len(pushes)})
 
 
 @app.route('/api/score/scramble-hole', methods=['POST'])

@@ -2663,6 +2663,8 @@ let scorecardHole = 1;
 let scorecardBollIdx = null;   // admin's chosen boll
 const scorePending = new Set();
 const _scoreTimers = {};
+const _scoreRuns = {};          // pending debounced saves, so leaving a hole can flush them first
+const touchedHoles = new Set(); // holes changed in the scorecard since the boll last left them
 
 function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2733,12 +2735,12 @@ function scorecardHtml() {
     return `<div class="scorecard"><div class="sc-head"><h2>📝 Scorekort</h2></div>
       <div class="sc-note" style="padding:16px">Du är inte med i någon boll i år – be admin lägga in dig.</div></div>`;
   }
-  const bollSelect = isAdmin() ? `<select onchange="scorecardBollIdx=+this.value;render()">${(state.bollar || []).map((b, i) =>
+  const bollSelect = isAdmin() ? `<select onchange="finishHole(scorecardHole);scorecardBollIdx=+this.value;render()">${(state.bollar || []).map((b, i) =>
       `<option value="${i}" ${i === scorecardBollIdx ? 'selected' : ''}>Boll ${i + 1}: ${esc(b.map(n => n.split(' ')[0]).join(', '))}</option>`).join('')}</select>` : '';
   const holeBtns = ch.map((hh, i) => {
     const done = players.every(x => Number.isInteger((x.p.holes || [])[i]));
     return `<button class="sc-hole-btn${i + 1 === h ? ' active' : ''}${done ? ' done' : ''}${i + 1 >= HIDDEN_FROM && state.holes_hidden ? ' secret' : ''}"
-      onclick="scorecardHole=${i + 1};render()">${i + 1}</button>`;
+      onclick="goToHole(${i + 1})">${i + 1}</button>`;
   }).join('');
   const rows = players.map(x => {
     const v = (x.p.holes || [])[h - 1];
@@ -2772,14 +2774,17 @@ function scorecardHtml() {
     <div class="sc-head"><h2>📝 Scorekort${isAdmin() ? '' : ' – din boll'}</h2>${bollSelect}</div>
     <div class="sc-holes">${holeBtns}</div>
     <div class="sc-current">
-      <button class="sc-nav" onclick="scorecardHole=Math.max(1,scorecardHole-1);render()">◀</button>
+      <button class="sc-nav" onclick="goToHole(Math.max(1,scorecardHole-1))">◀</button>
       <div class="sc-title">Hål ${h}<span class="sc-sub">Par ${par} · Index ${ch[h - 1].index}</span></div>
-      <button class="sc-nav" onclick="scorecardHole=Math.min(18,scorecardHole+1);render()">▶</button>
+      <button class="sc-nav" onclick="goToHole(Math.min(18,scorecardHole+1))">▶</button>
     </div>
     ${rows}
+    <div style="padding:10px 14px">${h < 18
+      ? `<button class="admin-btn allow-view" style="width:100%;padding:12px;font-size:16px" onclick="goToHole(${h + 1})">Nästa hål ▶</button>`
+      : `<button class="admin-btn allow-view" style="width:100%;padding:12px;font-size:16px" onclick="finishHole(18)">✅ Runda klar</button>`}</div>
     ${grid}
     <div class="sc-note">${state.holes_hidden ? '🤫 Hål 15–18 syns bara för er boll tills admin avslöjar dem på prisutdelningen.' : '✅ Alla hål är avslöjade.'}
-      Sparas direkt när du trycker.</div>
+      Sparas direkt när du trycker. Notiser om birdies m.m. går ut när ni går vidare till nästa hål.</div>
   </div>`;
 }
 
@@ -2802,14 +2807,37 @@ function setHoleScore(namn, hole, value) {
   x.p.holes[hole - 1] = v;
   x.p.slag = x.p.holes.every(Number.isInteger) ? x.p.holes.reduce((a, b) => a + b, 0) : null;
   render();
+  touchedHoles.add(hole);
   const key = namn + '|' + hole;
   scorePending.add(key);
   clearTimeout(_scoreTimers[key]);
-  _scoreTimers[key] = setTimeout(async () => {
+  const run = async () => {
+    delete _scoreRuns[key];
     const j = await apiPost('/api/score/hole', { player: namn, hole, strokes: v });
     scorePending.delete(key);
     if (!j.ok) { showToast('⚠️ ' + (j.message || 'Kunde inte spara'), true); loadData(); }
-  }, 400);
+  };
+  _scoreRuns[key] = run;
+  _scoreTimers[key] = setTimeout(run, 400);
+}
+
+// Leaving a hole sends its pushes (birdie etc.) – not while the score is still being set.
+function goToHole(n) {
+  const old = scorecardHole;
+  scorecardHole = n;
+  render();
+  if (n !== old) finishHole(old);
+}
+
+async function finishHole(hole) {
+  if (!touchedHoles.has(hole)) { if (hole === 18) showToast('✅ Rundan är sparad'); return; }
+  touchedHoles.delete(hole);
+  // Save anything still waiting in the debounce first, so the server sees the final scores.
+  await Promise.all(Object.keys(_scoreRuns).map(k => { clearTimeout(_scoreTimers[k]); return _scoreRuns[k](); }));
+  const players = scorecardBoll();
+  const j = await apiPost('/api/score/hole-done', { hole, players });
+  if (!j.ok) { touchedHoles.add(hole); showToast('⚠️ ' + (j.message || 'Kunde inte skicka notiser'), true); return; }
+  if (hole === 18) showToast('✅ Rundan är sparad');
 }
 
 function liveLeaderboardHtml(d) {

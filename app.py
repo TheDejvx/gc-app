@@ -394,6 +394,9 @@ def _first_last(namn):
     return cap(parts[0]), cap((''.join(parts[1:]) or parts[0]))
 
 
+ADMIN_USERNAMES = ('david', 'jonas')   # admins when the accounts are first created
+
+
 def ensure_fields(data):
     """Self-heals fields this version needs, the first time it sees a document without them."""
     changed = False
@@ -428,7 +431,7 @@ def ensure_fields(data):
                 users.append({
                     'username': first, 'display_name': p.get('namn'), 'player': p.get('namn'),
                     'password_hash': generate_password_hash(last), 'must_change_password': True,
-                    'is_admin': first.lower() == 'david',
+                    'is_admin': first.lower() in ADMIN_USERNAMES,
                 })
         data['users'] = users
         changed = True
@@ -439,6 +442,14 @@ def ensure_fields(data):
         data['_notified'] = []
         data['_leader'] = {}
         check_events(data)
+        changed = True
+    if 'users' in data and 'migration:admin-jonas' not in data.setdefault('_notified', []):
+        # Jonas became admin after the accounts already existed (2026-12). Once only, so it can be
+        # taken back in Admin → Konton. The marker lives in _notified, which /api/save never touches.
+        for u in data['users']:
+            if u.get('username', '').lower() == 'jonas':
+                u['is_admin'] = True
+        data['_notified'].append('migration:admin-jonas')
         changed = True
     return changed
 
@@ -1286,6 +1297,25 @@ def admin_reset_password():
             return _err('Nytt lösenord krävs')
         target['password_hash'] = generate_password_hash(new_password)
         target['must_change_password'] = True
+        save_data(data)
+    return jsonify({'status': 'ok'})
+
+
+@app.route('/api/admin/set-admin', methods=['POST'])
+def admin_set_admin():
+    payload = request.get_json(silent=True) or {}
+    with _data_lock:
+        data = load_data()
+        me = _require_admin(data)
+        if not me:
+            return _auth_error()
+        target = find_user(data, payload.get('target_username'))
+        if not target:
+            return _err('Okänd användare', 404)
+        make_admin = bool(payload.get('is_admin'))
+        if not make_admin and target.get('username') == me.get('username'):
+            return _err('Du kan inte ta bort din egen admin-behörighet.')
+        target['is_admin'] = make_admin
         save_data(data)
     return jsonify({'status': 'ok'})
 

@@ -1250,6 +1250,15 @@ function setSession(info, token) {
     username: info.username, display_name: info.display_name, player: info.player,
     is_admin: !!info.is_admin, token, ts: Date.now() }));
 }
+// The admin flag can change after login (Admin → "Gör till admin"): follow the server's account list.
+function syncSessionFromServer() {
+  const sess = getSession();
+  const me = sess && (state.users || []).find(u => u.username === sess.username);
+  if (me && !!me.is_admin !== !!sess.is_admin) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ ...sess, is_admin: !!me.is_admin }));
+    updateLoginUI();
+  }
+}
 function clearSession() { localStorage.removeItem(SESSION_KEY); }
 function isLoggedIn() { return !!getSession(); }
 // The admin flag in the session only decides what the UI shows; every admin action is
@@ -4117,6 +4126,8 @@ function renderAdminTab() {
       <td><b>${esc(u.display_name)}</b><br><span class="admin-muted">${esc(u.username)}${u.is_admin ? ' · admin' : ''}${u.player_missing ? ' · <span class="bad">spelaren finns inte i år</span>' : ''}</span></td>
       <td>${u.must_change_password ? '<span class="admin-muted">Ej inloggad än</span>' : 'Inloggad ' + fmtTime(u.last_login)}</td>
       <td>${u.push_subscription_count ? `<span class="ok">🔔 ${u.push_subscription_count}</span>` : '<span class="admin-muted">ingen push</span>'}</td>
+      <td>${u.username === (getSession() || {}).username ? '' : `<button class="admin-btn secondary" style="padding:4px 8px;font-size:12px"
+        onclick="adminSetAdmin('${esc(u.username)}',${!u.is_admin})">${u.is_admin ? 'Ta bort admin' : 'Gör till admin'}</button>`}</td>
     </tr>`).join('');
   const chips = [`<span class="target-chip ${adminTargets === 'all' ? 'on' : ''}" onclick="adminTargets='all';render()">Alla</span>`]
     .concat(ov.users.map(u => `<span class="target-chip ${Array.isArray(adminTargets) && adminTargets.includes(u.username) ? 'on' : ''}"
@@ -4228,6 +4239,14 @@ async function adminCreateUser(player) {
   alert(`Konto skapat för ${player}\n\nAnvändarnamn: ${j.username}\nLösenord: ${j.password}\n\nByts vid första inloggningen.`);
   adminOverview = null; render();
 }
+async function adminSetAdmin(target_username, is_admin) {
+  if (!confirm(is_admin ? `Göra ${target_username} till admin? Admin kan ändra allt i appen.` : `Ta bort admin för ${target_username}?`)) return;
+  const j = await apiPost('/api/admin/set-admin', { target_username, is_admin });
+  if (!j.ok) { showToast('⚠️ ' + (j.message || 'Misslyckades'), true); return; }
+  showToast(is_admin ? '✅ Nu admin' : '✅ Inte längre admin');
+  adminOverview = null; render();
+}
+
 async function adminResetPassword() {
   const target_username = document.getElementById('adm-reset-user').value;
   const new_password = document.getElementById('adm-reset-pw').value.trim();
@@ -4264,6 +4283,7 @@ function dataUrl() { return '/api/data' + (isAdmin() && adminReveal ? '?reveal=1
 async function loadData() {
   const resp = await apiFetch(dataUrl());
   state = await resp.json();
+  syncSessionFromServer();
 
   // Init missing fields (backwards compat) — track if anything changed so we
   // can immediately write the migrated state back to the DB.

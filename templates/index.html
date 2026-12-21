@@ -4046,6 +4046,46 @@ function honorableMentions(st) {
   return out;
 }
 
+// ══════════════════════════════════════════════
+//  DATUM för kommande år (tors–sön)
+// ══════════════════════════════════════════════
+const GC_DATES = {
+  2027: ['2027-05-20', '2027-05-23'],
+  2028: ['2028-05-18', '2028-05-21'],
+  2029: ['2029-05-17', '2029-05-20'],
+  2030: ['2030-05-16', '2030-05-19'],
+  2031: ['2031-05-08', '2031-05-11'],
+};
+function gcDates(year) {
+  const d = GC_DATES[parseInt2(year)];
+  if (!d) return null;
+  const from = new Date(d[0] + 'T00:00:00'), to = new Date(d[1] + 'T00:00:00');
+  const wd = x => x.toLocaleDateString('sv-SE', { weekday: 'short' }).replace('.', '');
+  const mo = x => x.toLocaleDateString('sv-SE', { month: 'long' });
+  const label = from.getMonth() === to.getMonth()
+    ? `${wd(from)} ${from.getDate()} – ${wd(to)} ${to.getDate()} ${mo(to)}`
+    : `${wd(from)} ${from.getDate()} ${mo(from)} – ${wd(to)} ${to.getDate()} ${mo(to)}`;
+  return { from, to, label };
+}
+function gcCountdown(dates) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((dates.from - today) / 86400000);
+  if (days > 1) return ` (om ${days} dagar)`;
+  if (days === 1) return ' (i morgon!)';
+  if (today <= dates.to) return ' (pågår nu!)';
+  return '';
+}
+function upcomingDatesHtml() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const rows = Object.keys(GC_DATES).map(y => ({ y: +y, d: gcDates(y) })).filter(r => r.d.to >= today);
+  if (!rows.length) return '';
+  return `<div class="results-card" style="margin-bottom:18px">
+    <h2>📅 Kommande Gentlemen Challenge</h2>
+    <table class="res-table"><tbody>${rows.map((r, i) => `<tr${i === 0 ? ' style="font-weight:700"' : ''}>
+      <td class="left">${r.y}</td><td class="left">${r.d.label}</td><td class="left admin-muted">${gcCountdown(r.d).replace(/[()]/g, '').trim()}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
 function renderMaraton() {
   const el = document.getElementById('view-maraton');
   if (!el || !state) return;
@@ -4076,6 +4116,7 @@ function renderMaraton() {
   }
   const hm = honorableMentions(st);
   el.innerHTML = `<main class="mara-main">
+    ${upcomingDatesHtml()}
     <div class="results-card">
       <h2>🏃 Maratontabell – ${nYears} avslutade år${st.years.some(y => y.current) ? ` + ${state.year} hittills` : ''}</h2>
       <div class="mara-toggle">
@@ -4433,8 +4474,9 @@ function showToast(msg, err=false) {
 }
 
 function updateSubtitle() {
+  const dates = gcDates(state.year);
   document.getElementById('header-sub').textContent =
-    `${state.year || ''} · ${state.course.name || '–'} · Par ${state.course.par || '–'}`;
+    `${state.year || ''}${dates ? ' · ' + dates.label + gcCountdown(dates) : ''} · ${state.course.name || '–'} · Par ${state.course.par || '–'}`;
 }
 
 // Course inputs

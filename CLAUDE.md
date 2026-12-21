@@ -109,5 +109,8 @@ Same design as StryketBoys (sister app) — read that app's CLAUDE.md "Auth" sec
 ## Maraton tab
 Top-level tab next to the years. Sums every archived year plus the current one (what the viewer can see) per player and per klan: golf, skytte, dart (and 4-man / 2v2 for klaner), total, wins, podiums, average. Columns sort on tap. Wins/podiums/last places count finished years only. `NAME_ALIASES` merges one person spelled differently across years (currently "Calle Norelius" → "Calle Norlelius"). "Honorable mentions" are computed from the same data (best/worst round, most birdies, HIO club, biggest jump/drop, most skytte zeros, träskeden …); ties list everyone.
 
+## Datum
+`GC_DATES` in templates/index.html holds the planned dates (Thursday–Sunday) for 2027–2031. The header shows the current year's dates with a countdown; the Maraton tab opens with a "Kommande Gentlemen Challenge" list. Add new years there.
+
 ## Testing locally
 `python app.py` with no `MONGODB_URI` writes users (password hashes) and scores into `gc_data.json` — don't commit that. Copy the repo somewhere else to test.

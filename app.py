@@ -395,6 +395,7 @@ def _first_last(namn):
 
 
 ADMIN_USERNAMES = ('david', 'jonas')   # admins when the accounts are first created
+SCRAMBLE_SCORER_USERNAMES = ('stefan',)  # may fill in the 4-man scramble without being admin
 
 
 def ensure_fields(data):
@@ -454,6 +455,13 @@ def ensure_fields(data):
                 u['is_admin'] = True
         data['_notified'].append('migration:admin-jonas')
         changed = True
+    if 'users' in data and 'migration:scramble-stefan' not in data['_notified']:
+        # Stefan fills in the 4-man scramble together with the admins (2026-12). Once only.
+        for u in data['users']:
+            if u.get('username', '').lower() in SCRAMBLE_SCORER_USERNAMES:
+                u['scramble_scorer'] = True
+        data['_notified'].append('migration:scramble-stefan')
+        changed = True
     return changed
 
 
@@ -479,7 +487,8 @@ def public_view(data, viewer=None, admin_reveal=False):
     out = {k: copy.deepcopy(v) for k, v in data.items() if k not in SERVER_ONLY_KEYS}
     is_admin = bool(viewer and viewer.get('is_admin'))
     out['users'] = [{'username': u.get('username'), 'display_name': u.get('display_name'),
-                     'player': u.get('player'), 'is_admin': bool(u.get('is_admin'))}
+                     'player': u.get('player'), 'is_admin': bool(u.get('is_admin')),
+                     'scramble_scorer': bool(u.get('scramble_scorer'))}
                     for u in data.get('users', [])]
     if not is_admin:
         for year_obj in [out] + (out.get('history') or []):
@@ -844,6 +853,15 @@ def _require_login(data):
     return user
 
 
+def _require_scramble_scorer(data):
+    """The 4-man scramble scorecard: admins, and accounts with scramble_scorer (Stefan)."""
+    user = _require_login(data)
+    if user is not None and not (user.get('is_admin') or user.get('scramble_scorer')):
+        g.auth_status = 403
+        return None
+    return user
+
+
 def _require_admin(data):
     user = _require_login(data)
     if user is not None and not user.get('is_admin'):
@@ -1117,7 +1135,7 @@ def score_scramble_hole():
     pushes = []
     with _data_lock:
         data = load_data()
-        if not _require_admin(data):
+        if not _require_scramble_scorer(data):
             return _auth_error()
         if data.get('locked'):
             return _err('Året är låst.', 403)
@@ -1182,7 +1200,7 @@ def score_scramble_hole_done():
     pushes = []
     with _data_lock:
         data = load_data()
-        if not _require_admin(data):
+        if not _require_scramble_scorer(data):
             return _auth_error()
         klan = _klan_by_id(data, payload.get('klan'))
         if not klan:
@@ -1206,7 +1224,7 @@ def score_scramble_drive():
         return _err('Ogiltigt hål')
     with _data_lock:
         data = load_data()
-        if not _require_admin(data):
+        if not _require_scramble_scorer(data):
             return _auth_error()
         if data.get('locked'):
             return _err('Året är låst.', 403)
@@ -1256,6 +1274,7 @@ def login():
     must_change = bool(user.get('must_change_password'))
     return jsonify({'status': 'ok', 'username': user['username'], 'display_name': user.get('display_name'),
                     'player': user.get('player'), 'is_admin': bool(user.get('is_admin')),
+                    'scramble_scorer': bool(user.get('scramble_scorer')),
                     'must_change_password': must_change, 'token': None if must_change else issue_token(user)})
 
 
@@ -1330,6 +1349,7 @@ def admin_overview():
     roster = [p.get('namn') for k in data.get('klaner') or [] for p in k.get('spelare') or []]
     users = [{'username': u.get('username'), 'display_name': u.get('display_name'), 'player': u.get('player'),
               'player_missing': u.get('player') not in roster, 'is_admin': bool(u.get('is_admin')),
+              'scramble_scorer': bool(u.get('scramble_scorer')),
               'must_change_password': bool(u.get('must_change_password')), 'last_login': u.get('last_login'),
               'push_subscription_count': len(u.get('push_subscriptions') or [])}
              for u in data.get('users', [])]
@@ -1396,6 +1416,21 @@ def admin_set_admin():
         if not make_admin and target.get('username') == me.get('username'):
             return _err('Du kan inte ta bort din egen admin-behörighet.')
         target['is_admin'] = make_admin
+        save_data(data)
+    return jsonify({'status': 'ok'})
+
+
+@app.route('/api/admin/set-scramble-scorer', methods=['POST'])
+def admin_set_scramble_scorer():
+    payload = request.get_json(silent=True) or {}
+    with _data_lock:
+        data = load_data()
+        if not _require_admin(data):
+            return _auth_error()
+        target = find_user(data, payload.get('target_username'))
+        if not target:
+            return _err('Okänd användare', 404)
+        target['scramble_scorer'] = bool(payload.get('scramble_scorer'))
         save_data(data)
     return jsonify({'status': 'ok'})
 

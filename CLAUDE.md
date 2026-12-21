@@ -18,10 +18,11 @@ Flask + vanilla JS scoring app for annual 3-klan golf/shooting/dart competition.
 ### Format
 - Each klan plays against every other klan (3 matchups: Selander–Norrby, Selander–Lyrinder, Norrby–Lyrinder)
 - Each matchup = 2 rounds of 9 holes
-- Points per round: Win = 3, Draw = 1.5 each, Loss = 0
+- Points per round (as coded in `scrambleRoundResult()`): Win = 2, Draw = 1 each, Loss = 0
 - Scramble enabled/disabled per year via toggle (`scramble_enabled` flag in data)
 
 ### Course: Nässjö GK
+- **The code uses slope 133 / CR 71.2 / par 72 (`NASSJO_GK`) and team HCP `lo×0.35 + hi×0.15` on HCP index, then converted with the slope — the numbers below are the original notes and are out of date.**
 - Slope: 121 | Course Rating: 70.7 | Par 18: 72 | Par 9: 36
 - For 9-hole rounds: slope = 121, course rating = 35.35 (half of 70.7), par = 36
 - Spelhandicap formula: `round(HCP_index × (121 ÷ 113) + (CR − par))`
@@ -69,3 +70,44 @@ Flask + vanilla JS scoring app for annual 3-klan golf/shooting/dart competition.
 - Klan Selander – green (#2e7d32)
 - Klan Norrby – blue (#1565c0)
 - Klan Lyrinder – red (#b71c1c)
+
+## Accounts, auth and permissions (2026-12)
+Same design as StryketBoys (sister app) — read that app's CLAUDE.md "Auth" section for the background.
+- **Accounts**: one per player, created by `ensure_fields()` (app.py) the first time a document has no `users`: username = first name lower case, starting password = surname lower case, `must_change_password: true`, `is_admin` only for `david`. New players later: Admin → "Spelare utan konto" → Skapa konto. `user.player` links the account to a player's `namn`; a rename through `/api/save` follows into `users` and `bollar`.
+- **Tokens**: `itsdangerous` signed bearer token (salt `gc-auth`), carries a fingerprint of the password hash, so a password change/reset logs out old sessions. Secret: `AUTH_SECRET` env var, else generated once and stored in Mongo `gc_meta` (`_id: auth_secret`; deleting it logs everyone out), else gitignored `auth_secret.txt` in file mode.
+- **Client**: session in localStorage `gc_session_v1` (30 days). `apiFetch()` adds the header; a 401 clears the session and opens the login. The old shared password in the page is gone.
+- **Who may do what** (all checked server-side; the UI only mirrors it via `applyPermissions()`, which disables inputs):
+  - Anyone, no login: view everything (`GET /api/data`), minus golf-ID numbers and hidden holes.
+  - Logged-in player: hole scores for themselves and their boll (`POST /api/score/hole`), Mat och Dryck (`POST /api/mat`), own push subscription.
+  - Admin: everything else — `POST /api/save` (whole year), `/api/score/scramble-hole`, `/api/admin/*` (overview, create-user, reset-password, push-broadcast, reveal, bollar, course-holes, new-year).
+- **`/api/save` is admin-only and never trusts the client for**: `users`, push data, `_notified`/`_leader`, `bollar`, `holes_revealed`, `mat_och_dryck`, `course.holes`, and per-player `holes`/`slag`/`golf_id`, per-klan `scramble_holes`/`klan_scramble_gross`/`klan_slag`. Those keep the server's copy, so an admin tab left open can't wipe hole scores players entered meanwhile. A save for another `year`, or with a different klan/player layout, is refused with 409.
+- All read-modify-writes run under `_data_lock` (several players enter holes at once).
+- `/api/login` and `/api/change-password` are throttled: 8 failures per username and per IP in 15 min → 429.
+- Security headers (nosniff, no framing, same-origin referrer, `no-store` on /api), 2 MB request cap, Mat och Dryck values are HTML-escaped (`esc()`).
+
+## Hole-by-hole scoring (2027+)
+- `player.holes` and `klan.scramble_holes`: 18 entries, int or null. `slag` / `klan_scramble_gross` are derived server-side (sum once all 18 are in, else null) — the existing points formulas are unchanged.
+- `course.holes`: `[{par, index}] ×18`, prefilled for Eksjö GK (gul tee) from public scorecards (GolfPass/Hole19) — editable in Admin → "Banans hål". Par decides birdie/eagle.
+- **Bollar** (`data.bollar`, list of name lists): default = two cars from the start list per boll (Bil 1+2, 3+4 …, `default_bollar()`, a Python port of `computeStartlista()`); new players not on the start list go into an extra boll. Editable in Admin → "Bollar".
+- **Golf tab**: scorecard for your own boll (admin: any boll) with a hole picker, +/− steppers and an 18-hole grid; each change POSTs right away (400 ms debounce per hole). Live leaderboard (gross to par) and the bollar list. 4-Man tab: admin-only 18-hole grid per klan.
+- **Hidden holes 15–18**: until the admin reveals them (`holes_revealed`, Admin → "Avslöja"), `public_view()` nulls holes 15–18 and the totals of every player outside the viewer's boll, and of every klan's 4-man scramble except the viewer's own klan. This includes the admin (who is also a player) unless they tick "Visa dolda hål för mig" (`/api/data?reveal=1`, honoured for admins only). Hidden players are marked `_hidden` / `_hidden_played` so the UI can show 🤫.
+- New year (`/api/admin/new-year`, moved server-side) archives the year with its holes and bollar and recomputes bollar.
+
+## Push notifications
+- VAPID env vars `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY` / `VAPID_CLAIM_EMAIL` (same format as StryketBoys). Without them every send is skipped and logged ("VAPID keys not configured").
+- Subscribing needs a login (unlike StryketBoys) — otherwise anyone could register a browser under someone else's name and receive the boll's hidden-hole pushes. Asked right after login; `ensurePushSubscription()` re-sends an existing subscription on every load/foreground. Service worker served at `/service-worker.js` (root scope).
+- Sending (`send_push()`): network part outside the data lock, on a single background worker; dead subscriptions (404/410) pruned; every send logged in `push_log` (last 50, Admin → Push-logg).
+- Triggers, each once only via keys in `data._notified` (so corrections don't resend):
+  - Birdie / eagle / albatross / hole in one — singel holes (`score_hole`) and 4-man holes. On holes 15–18 while hidden: only the boll (singel) / only the klan (4-man).
+  - Resultat inlagt: player finished 18 holes (no score while hidden), all 4 skytte rounds, dart, a 2v2 round, a klan's 4-man round.
+  - Gren klar: golf, 4-man, skytte, dart, 2v2 — with standings (golf/4-man say "avslöjas på prisutdelningen" while hidden).
+  - Ny ledare: klan total leader computed on the public view (hidden holes excluded); `_leader[year]`.
+  - Reveal: "🏁 Resultatet är avslöjat!" with singel golf top 3.
+  - Admin broadcast (Admin → Skicka push, per-person delivery result) and "testnotis till mig".
+- First run of this version records everything already true as notified without sending (no burst of old news).
+
+## Maraton tab
+Top-level tab next to the years. Sums every archived year plus the current one (what the viewer can see) per player and per klan: golf, skytte, dart (and 4-man / 2v2 for klaner), total, wins, podiums, average. Columns sort on tap. Wins/podiums/last places count finished years only. `NAME_ALIASES` merges one person spelled differently across years (currently "Calle Norelius" → "Calle Norlelius"). "Honorable mentions" are computed from the same data (best/worst round, most birdies, HIO club, biggest jump/drop, most skytte zeros, träskeden …); ties list everyone.
+
+## Testing locally
+`python app.py` with no `MONGODB_URI` writes users (password hashes) and scores into `gc_data.json` — don't commit that. Copy the repo somewhere else to test.

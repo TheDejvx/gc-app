@@ -618,10 +618,14 @@ SCORE_LABELS = {
     'albatross': ('🦅🦅 ALBATROSS!', 'albatross'),
     'eagle': ('🦅 Eagle!', 'eagle'),
     'birdie': ('🐦 Birdie!', 'birdie'),
+    # Only for the 4-man scramble (asked for: bogeys are news when four players share the ball).
+    'bogey': ('😬 Bogey', 'bogey'),
+    'double': ('😱 Dubbelbogey', 'dubbelbogey'),
+    'triple': ('💀 Trippelbogey', 'trippelbogey'),
 }
 
 
-def score_label(strokes, par):
+def score_label(strokes, par, bogeys=False):
     if strokes == 1:
         return 'hio'
     diff = strokes - par
@@ -631,6 +635,12 @@ def score_label(strokes, par):
         return 'eagle'
     if diff == -1:
         return 'birdie'
+    if bogeys and diff == 1:
+        return 'bogey'
+    if bogeys and diff == 2:
+        return 'double'
+    if bogeys and diff >= 3:
+        return 'triple'  # trippel or worse — the text says the actual strokes
     return None
 
 
@@ -1049,14 +1059,19 @@ def score_scramble_hole():
         klan['scramble_holes'][h] = strokes
         recompute_klan(klan)
         par = int(course_holes(data)[h].get('par') or 4)
-        label = score_label(strokes, par) if strokes is not None else None
+        label = score_label(strokes, par, bogeys=True) if strokes is not None else None
         if label and _notify_once(data, f'4manscore:{data.get("year")}:{klan["id"]}:{h + 1}:{label}'):
             title, word = SCORE_LABELS[label]
             hidden = h in HIDDEN_HOLES and not data.get('holes_revealed')
             members = [p.get('namn') for p in klan.get('spelare') or []]
+            if label in ('bogey', 'double', 'triple'):
+                extra = ' Eller värre…' if strokes - par > 3 else ''
+                body = f'{klan.get("name")} gjorde {word} på hål {h + 1} – {strokes} slag på ett par {par} i 4-mannascramblen.{extra}'
+            else:
+                body = f'{klan.get("name")} gjorde {word} på hål {h + 1} (par {par}) i 4-mannascramblen!'
             pushes.append({
                 'title': title,
-                'body': f'{klan.get("name")} gjorde {word} på hål {h + 1} (par {par}) i 4-mannascramblen!',
+                'body': body,
                 'tag': f'4manscore-{klan["id"]}-{h + 1}',
                 'usernames': users_for_players(data, members) if hidden else None,
             })

@@ -98,7 +98,7 @@ Same design as StryketBoys (sister app) — read that app's CLAUDE.md "Auth" sec
 - Subscribing needs a login (unlike StryketBoys) — otherwise anyone could register a browser under someone else's name and receive the boll's hidden-hole pushes. Asked right after login; `ensurePushSubscription()` re-sends an existing subscription on every load/foreground. Service worker served at `/service-worker.js` (root scope).
 - Sending (`send_push()`): network part outside the data lock, on a single background worker; dead subscriptions (404/410) pruned; every send logged in `push_log` (last 50, Admin → Push-logg).
 - Triggers, each once only via keys in `data._notified` (so corrections don't resend):
-  - Birdie / eagle / albatross / hole in one — singel holes (`score_hole`) and 4-man holes. On holes 15–18 while hidden: only the boll (singel) / only the klan (4-man).
+  - Birdie / eagle / albatross / hole in one — singel holes (`score_hole`) and 4-man holes. The 4-man scramble also pushes bogey, dubbelbogey and trippelbogey (+3 or worse, the text gives the real strokes) — `score_label(..., bogeys=True)`; singel holes don't. On holes 15–18 while hidden: only the boll (singel) / only the klan (4-man).
   - Resultat inlagt: player finished 18 holes (no score while hidden), all 4 skytte rounds, dart, a 2v2 round, a klan's 4-man round.
   - Gren klar: golf, 4-man, skytte, dart, 2v2 — with standings (golf/4-man say "avslöjas på prisutdelningen" while hidden).
   - Ny ledare: klan total leader computed on the public view (hidden holes excluded); `_leader[year]`.

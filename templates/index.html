@@ -80,11 +80,12 @@
     /* ── Locked year overlay ── */
     .year-locked { position: relative; }
     .year-locked input, .year-locked select, .year-locked textarea,
-    .year-locked button:not(#lock-btn) {
+    .year-locked button:not(#lock-btn):not(.subtab-btn):not(.tab-btn) {
       pointer-events: none !important;
       opacity: 0.55;
     }
     .year-locked .course-bar input { background: #e8e8e8; }
+    .year-locked #sub-view-admin input, .year-locked #sub-view-admin select, .year-locked #sub-view-admin textarea, .year-locked #sub-view-admin button { pointer-events: auto !important; opacity: 1; }
     #locked-banner {
       display: none;
       background: #37474f;
@@ -862,8 +863,9 @@
     #login-modal { background:white; border-radius:16px; padding:32px 28px; width:320px; max-width:90vw; box-shadow:0 8px 32px rgba(0,0,0,0.25); }
     #login-modal h2 { margin:0 0 8px; font-size:20px; color:#1a2e1a; }
     #login-modal p { margin:0 0 16px; font-size:13px; color:#666; }
-    #login-pw { width:100%; box-sizing:border-box; padding:10px 12px; font-size:15px; border:2px solid #ddd; border-radius:8px; margin-bottom:10px; font-family:inherit; }
-    #login-pw:focus { outline:none; border-color:#2e7d32; }
+    .login-inp { width:100%; box-sizing:border-box; padding:10px 12px; font-size:15px; border:2px solid #ddd; border-radius:8px; margin-bottom:10px; font-family:inherit; }
+    .login-inp:focus { outline:none; border-color:#2e7d32; }
+    #login-modal label { display:block; font-size:12px; font-weight:700; color:#555; margin-bottom:4px; }
     #login-error { color:#c62828; font-size:12px; margin-bottom:10px; display:none; }
     #login-submit { width:100%; padding:11px; background:#2e7d32; color:white; border:none; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; }
     #login-submit:hover { background:#1b5e20; }
@@ -877,6 +879,77 @@
     .matsedel-row:last-child { border-bottom: none; }
     .matsedel-meal { font-weight: 600; color: #555; min-width: 110px; flex-shrink: 0; }
     .matsedel-desc { color: #333; }
+
+    /* ── Scorekort ── */
+    .scorecard { background:white; border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,0.08); margin:0 0 18px; overflow:hidden; }
+    .sc-head { background:#1a2e1a; color:white; padding:12px 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .sc-head h2 { font-size:16px; margin:0; flex:1; }
+    .sc-head select { font-size:13px; padding:4px 6px; border-radius:6px; }
+    .sc-holes { display:grid; grid-template-columns:repeat(9, 1fr); gap:4px; padding:10px 12px 4px; }
+    .sc-hole-btn { border:1.5px solid #ddd; background:#fafafa; border-radius:8px; padding:6px 0; font-size:13px; font-weight:700; cursor:pointer; color:#444; position:relative; }
+    .sc-hole-btn.done { background:#e8f5e9; border-color:#a5d6a7; color:#2e7d32; }
+    .sc-hole-btn.active { background:#2e7d32; border-color:#2e7d32; color:white; }
+    .sc-hole-btn.secret::after { content:'🤫'; position:absolute; top:-7px; right:-5px; font-size:10px; }
+    .sc-current { padding:10px 16px 4px; display:flex; align-items:center; gap:10px; }
+    .sc-current .sc-title { font-size:18px; font-weight:800; color:#1a2e1a; flex:1; text-align:center; }
+    .sc-current .sc-sub { display:block; font-size:12px; font-weight:600; color:#888; }
+    .sc-nav { border:none; background:#f0f0f0; border-radius:50%; width:40px; height:40px; font-size:18px; cursor:pointer; }
+    .sc-row { display:flex; align-items:center; gap:10px; padding:10px 16px; border-top:1px solid #f0f0f0; }
+    .sc-name { flex:1; font-weight:700; font-size:14px; min-width:0; }
+    .sc-name small { display:block; font-weight:600; color:#999; font-size:11px; }
+    .sc-step { display:flex; align-items:center; gap:6px; }
+    .sc-step button { width:44px; height:44px; border-radius:50%; border:none; font-size:22px; font-weight:700; cursor:pointer; background:#e8f5e9; color:#2e7d32; }
+    .sc-step button.sc-clear { width:30px; height:30px; font-size:13px; background:#f5f5f5; color:#999; }
+    .sc-val { width:44px; text-align:center; font-size:24px; font-weight:800; }
+    .sc-val.empty { color:#ccc; }
+    .sc-badge { font-size:11px; font-weight:800; padding:2px 6px; border-radius:6px; margin-left:4px; }
+    .sc-tag-hio, .sc-tag-albatross, .sc-tag-eagle { background:#f9a825; color:white; }
+    .sc-tag-birdie { background:#e53935; color:white; }
+    .sc-tag-par { background:#eee; color:#666; }
+    .sc-tag-bogey { background:#90caf9; color:#0d47a1; }
+    .sc-tag-double { background:#1565c0; color:white; }
+    .sc-note { font-size:12px; color:#888; padding:8px 16px 12px; }
+    .sc-grid-wrap { overflow-x:auto; padding:4px 12px 12px; }
+    .sc-grid { border-collapse:collapse; font-size:12px; min-width:640px; width:100%; }
+    .sc-grid th, .sc-grid td { border:1px solid #eee; padding:4px 3px; text-align:center; }
+    .sc-grid th { background:#f7f7f7; color:#666; font-weight:700; }
+    .sc-grid td.nm { text-align:left; font-weight:700; white-space:nowrap; padding-left:6px; }
+    .sc-grid input { width:30px; text-align:center; border:1px solid #ddd; border-radius:4px; font-size:12px; padding:2px 0; }
+    .sc-c-under { background:#ffebee; color:#c62828; font-weight:800; }
+    .sc-c-eagle { background:#fff8e1; color:#e65100; font-weight:800; }
+    .sc-c-over { background:#e3f2fd; color:#1565c0; }
+    .sc-c-hidden { color:#bbb; }
+    .live-lb td.topar { font-weight:800; }
+    .topar.under { color:#c62828; } .topar.over { color:#1565c0; }
+    /* ── Admin ── */
+    .admin-card { background:white; border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,0.08); padding:16px; margin-bottom:16px; }
+    .admin-card h2 { font-size:16px; margin:0 0 10px; color:#1a2e1a; }
+    .admin-card table { width:100%; border-collapse:collapse; font-size:13px; }
+    .admin-card td, .admin-card th { padding:6px 4px; border-bottom:1px solid #f0f0f0; text-align:left; }
+    .admin-card input[type=text], .admin-card input[type=password], .admin-card textarea, .admin-card select { font-size:14px; padding:7px 8px; border:1.5px solid #ddd; border-radius:8px; font-family:inherit; box-sizing:border-box; }
+    .admin-btn { background:#2e7d32; color:white; border:none; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; font-size:13px; }
+    .admin-btn.secondary { background:#eceff1; color:#37474f; }
+    .admin-btn.danger { background:#c62828; }
+    .admin-muted { color:#888; font-size:12px; }
+    .admin-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+    .target-chip { border:1.5px solid #ccc; border-radius:16px; padding:4px 10px; font-size:12px; cursor:pointer; background:white; }
+    .target-chip.on { background:#2e7d32; border-color:#2e7d32; color:white; }
+    .ok { color:#2e7d32; } .bad { color:#c62828; }
+
+    /* ── Maraton ── */
+    .mara-main { padding:16px 14px 60px; max-width:1000px; margin:0 auto; }
+    .mara-toggle { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 12px; }
+    .mara-toggle button { border:1.5px solid #cfd8cf; background:white; border-radius:16px; padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer; color:#2d5a27; }
+    .mara-toggle button.on { background:#2d5a27; color:white; border-color:#2d5a27; }
+    .mara-table th, .mara-table td { white-space:nowrap; }
+    .mara-table th.sortable { cursor:pointer; }
+    .mara-table th.sorted { color:#2e7d32; text-decoration:underline; }
+    .hm-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
+    .hm-card { background:white; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.07); padding:12px 14px; border-left:5px solid #2e7d32; }
+    .hm-card.neg { border-left-color:#c62828; }
+    .hm-title { font-size:13px; font-weight:800; color:#1a2e1a; margin-bottom:4px; }
+    .hm-who { font-size:15px; font-weight:800; }
+    .hm-what { font-size:12px; color:#777; margin-top:2px; }
   </style>
 </head>
 <body>
@@ -1055,7 +1128,12 @@
 
   <!-- ── Mat och Dryck ── -->
   <div id="sub-view-mat" style="display:none"></div>
+
+  <!-- ── Admin ── -->
+  <div id="sub-view-admin" style="display:none"></div>
 </div>
+
+<div id="view-maraton" style="display:none"></div>
 
 <div id="view-history" style="display:none">
   <div id="history-content"></div>
@@ -1065,10 +1143,27 @@
 
 <div id="login-modal-overlay">
   <div id="login-modal">
-    <h2>🔒 Logga in</h2>
-    <p>Ange lösenord för att redigera</p>
-    <div id="login-error">Fel lösenord, försök igen</div>
-    <input type="password" id="login-pw" placeholder="Lösenord" autocomplete="current-password">
+    <div id="login-step-login">
+      <h2>🔒 Logga in</h2>
+      <p>Användarnamn är ditt förnamn, t.ex. <b>David</b>. Första gången är lösenordet ditt efternamn, t.ex. <b>Selander</b>.</p>
+      <label for="login-username">Användarnamn</label>
+      <input type="text" class="login-inp" id="login-username" autocapitalize="words" autocomplete="username" placeholder="Förnamn">
+      <label for="login-pw">Lösenord</label>
+      <input type="password" class="login-inp" id="login-pw" placeholder="Lösenord" autocomplete="current-password">
+    </div>
+    <div id="login-step-change" style="display:none">
+      <h2>🔑 Byt lösenord</h2>
+      <p>Första inloggningen – välj ett eget lösenord för att fortsätta.</p>
+      <label for="new-password">Nytt lösenord</label>
+      <input type="password" class="login-inp" id="new-password" placeholder="Minst 6 tecken" autocomplete="new-password">
+      <label for="new-password-confirm">Bekräfta nytt lösenord</label>
+      <input type="password" class="login-inp" id="new-password-confirm" placeholder="Upprepa lösenordet" autocomplete="new-password">
+    </div>
+    <div id="login-step-push" style="display:none">
+      <h2>🔔 Pushnotiser</h2>
+      <p id="push-step-text">Slå på pushnotiser så får du birdies, ledarbyten och resultat direkt i mobilen.</p>
+    </div>
+    <div id="login-error"></div>
     <button id="login-submit">Logga in</button>
     <button id="login-cancel">Avbryt</button>
   </div>
@@ -1136,43 +1231,244 @@ let activeTab = 'current';
 let activeSubTab = 'oversikt';
 let histActiveSubTab = 'oversikt';
 
-// ── Auth ──
-const _SESSION_KEY = 'gc_auth';
-const _SESSION_MS  = 12 * 60 * 60 * 1000;
+// ── Auth (personal accounts + signed token, same design as StryketBoys) ──
+const SESSION_KEY = 'gc_session_v1';
+const SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
+let loginStep = 'login';
+let pendingLogin = null;   // {username, password, display_name, player, is_admin} during a forced password change
+let adminReveal = false;   // admin's own "visa dolda hål" toggle (not persisted)
 
-function isLoggedIn() {
-  try { const s = JSON.parse(localStorage.getItem(_SESSION_KEY)); return s && s.exp > Date.now(); }
-  catch { return false; }
+function getSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+    if (!s || !s.token || Date.now() - s.ts > SESSION_TTL) return null;
+    return s;
+  } catch { return null; }
 }
-function login(pw) {
-  if (pw !== 'storsnopp1') return false;
-  localStorage.setItem(_SESSION_KEY, JSON.stringify({ exp: Date.now() + _SESSION_MS }));
-  updateLoginUI(); return true;
+function setSession(info, token) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({
+    username: info.username, display_name: info.display_name, player: info.player,
+    is_admin: !!info.is_admin, token, ts: Date.now() }));
 }
+function clearSession() { localStorage.removeItem(SESSION_KEY); }
+function isLoggedIn() { return !!getSession(); }
+// The admin flag in the session only decides what the UI shows; every admin action is
+// re-checked server-side against the stored account.
+function isAdmin() { const s = getSession(); return !!(s && s.is_admin); }
+function myPlayer() { const s = getSession(); return s ? s.player : null; }
+function myBoll() {
+  const me = myPlayer();
+  if (!me) return [];
+  return (state.bollar || []).find(b => b.includes(me)) || [me];
+}
+function canEnterFor(namn) { return isAdmin() || myBoll().includes(namn); }
+
+function authHeaders(extra) {
+  const s = getSession();
+  const h = Object.assign({}, extra || {});
+  if (s) h['Authorization'] = 'Bearer ' + s.token;
+  return h;
+}
+// fetch() with the session token. A 401 means the token is gone (expired, or the password was
+// changed/reset): drop the session and ask for a new login.
+async function apiFetch(url, opts = {}) {
+  const r = await fetch(url, Object.assign({}, opts, { headers: authHeaders(opts.headers) }));
+  if (r.status === 401 && getSession()) {
+    clearSession();
+    updateLoginUI();
+    showLoginModal();
+  }
+  return r;
+}
+async function apiPost(url, body) {
+  const r = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (!r.ok && !j.message) j.message = 'Fel ' + r.status;
+  j.ok = r.ok;
+  return j;
+}
+
 function logout() {
   if (!confirm('Logga ut?')) return;
-  localStorage.removeItem(_SESSION_KEY); updateLoginUI();
+  clearSession(); updateLoginUI(); loadData();
 }
 function updateLoginUI() {
   const btn = document.getElementById('login-btn');
   if (!btn) return;
-  if (isLoggedIn()) {
-    btn.textContent = '✓ Inloggad'; btn.title = 'Klicka för att logga ut';
+  const s = getSession();
+  if (s) {
+    btn.textContent = '✓ ' + (s.display_name || s.username).split(' ')[0]; btn.title = 'Klicka för att logga ut';
     btn.style.cssText += ';border-color:rgba(129,199,132,0.7);color:#a5d6a7;';
   } else {
     btn.textContent = '🔒 Logga in'; btn.title = '';
     btn.style.cssText += ';border-color:rgba(255,255,255,0.35);color:white;';
   }
+  if (state) { buildSubTabs(); applyLockUI(); }
+}
+function renderLoginStep() {
+  document.getElementById('login-step-login').style.display = loginStep === 'login' ? '' : 'none';
+  document.getElementById('login-step-change').style.display = loginStep === 'change' ? '' : 'none';
+  document.getElementById('login-step-push').style.display = loginStep === 'push' ? '' : 'none';
+  const submit = document.getElementById('login-submit');
+  submit.style.display = '';
+  submit.textContent = { login: 'Logga in', change: 'Spara lösenord', push: '🔔 Slå på pushnotiser' }[loginStep];
+  const cancel = document.getElementById('login-cancel');
+  cancel.style.display = loginStep === 'change' ? 'none' : '';
+  cancel.textContent = loginStep === 'push' ? 'Fortsätt' : 'Avbryt';
+  if (loginStep === 'push') {
+    const st = pushState();
+    const txt = document.getElementById('push-step-text');
+    if (st === 'needs-install') {
+      txt.innerHTML = 'På iPhone fungerar pushnotiser bara när appen är tillagd på hemskärmen:<br><b>Dela-knappen → Lägg till på hemskärmen</b>, öppna appen därifrån och logga in igen.';
+      submit.style.display = 'none';
+    } else if (st === 'denied') {
+      txt.innerHTML = 'Notiser är avstängda för appen. Slå på dem i telefonens inställningar (Inställningar → Notiser) och öppna appen igen.';
+      submit.style.display = 'none';
+    } else if (st === 'unsupported') {
+      txt.textContent = 'Den här webbläsaren stöder inte pushnotiser.';
+      submit.style.display = 'none';
+    } else {
+      txt.textContent = 'Slå på pushnotiser så får du birdies, ledarbyten och resultat direkt i mobilen. Tryck på knappen och välj "Tillåt".';
+    }
+  }
+}
+// 'ask' | 'granted' | 'denied' | 'needs-install' (iPhone, not added to the home screen) | 'unsupported'
+function pushState() {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    return ios && !standalone ? 'needs-install' : 'unsupported';
+  }
+  if (Notification.permission === 'granted') return 'granted';
+  if (Notification.permission === 'denied') return 'denied';
+  return 'ask';
+}
+function showPushStep() {
+  loginStep = 'push';
+  document.getElementById('login-error').style.display = 'none';
+  renderLoginStep();
+  document.getElementById('login-modal-overlay').classList.add('visible');
+}
+// Logged-in users who haven't answered the notification question get it on every app open.
+function maybeAskForPush() {
+  if (!isLoggedIn()) return;
+  const st = pushState();
+  if (st === 'ask' || st === 'needs-install') showPushStep();
+}
+async function submitPushStep() {
+  // requestPermission() must run straight from the tap (iOS refuses it otherwise) — it's the
+  // first await in subscribeToPush().
+  await subscribeToPush(true);
+  const st = pushState();
+  if (st === 'granted') {
+    loginStep = 'login';
+    document.getElementById('login-modal-overlay').classList.remove('visible');
+    showToast('🔔 Pushnotiser är påslagna');
+  } else {
+    renderLoginStep();
+  }
 }
 function showLoginModal() {
+  loginStep = 'login'; pendingLogin = null;
+  renderLoginStep();
   document.getElementById('login-modal-overlay').classList.add('visible');
+  document.getElementById('login-username').value = '';
   document.getElementById('login-pw').value = '';
   document.getElementById('login-error').style.display = 'none';
-  setTimeout(() => document.getElementById('login-pw').focus(), 50);
+  setTimeout(() => document.getElementById('login-username').focus(), 50);
 }
 function hideLoginModal() {
+  if (loginStep === 'change') return; // a forced password change can't be dismissed
+  loginStep = 'login';
   document.getElementById('login-modal-overlay').classList.remove('visible');
 }
+function loginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg; el.style.display = 'block';
+}
+async function submitLogin() {
+  if (loginStep === 'change') return submitChangePassword();
+  if (loginStep === 'push') return submitPushStep();
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-pw').value;
+  document.getElementById('login-error').style.display = 'none';
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }) });
+    const j = await r.json();
+    if (j.status !== 'ok') return loginError(j.message || 'Fel användarnamn eller lösenord.');
+    if (j.must_change_password) {
+      pendingLogin = Object.assign({}, j, { password });
+      loginStep = 'change';
+      document.getElementById('new-password').value = '';
+      document.getElementById('new-password-confirm').value = '';
+      renderLoginStep();
+      setTimeout(() => document.getElementById('new-password').focus(), 50);
+      return;
+    }
+    finishLogin(j, j.token);
+  } catch { loginError('Kunde inte logga in. Kontrollera nätverket.'); }
+}
+async function submitChangePassword() {
+  const pw = document.getElementById('new-password').value;
+  const pw2 = document.getElementById('new-password-confirm').value;
+  document.getElementById('login-error').style.display = 'none';
+  if (pw.length < 6) return loginError('Minst 6 tecken.');
+  if (pw !== pw2) return loginError('Lösenorden matchar inte.');
+  try {
+    const r = await fetch('/api/change-password', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: pendingLogin.username, current_password: pendingLogin.password, new_password: pw }) });
+    const j = await r.json();
+    if (j.status !== 'ok') return loginError(j.message || 'Kunde inte byta lösenord.');
+    const info = pendingLogin;
+    pendingLogin = null; loginStep = 'login';
+    finishLogin(info, j.token);
+  } catch { loginError('Kunde inte byta lösenord. Kontrollera nätverket.'); }
+}
+function finishLogin(info, token) {
+  setSession(info, token);
+  document.getElementById('login-modal-overlay').classList.remove('visible');
+  updateLoginUI();
+  showToast('✓ Inloggad som ' + (info.display_name || info.username));
+  loadData();
+  if (pushState() === 'granted') subscribeToPush(false);
+  else if (pushState() !== 'unsupported') showPushStep(); // right after login: always explain, even if blocked
+}
+
+// ── Push notifications ──
+function urlBase64ToUint8Array(b64) {
+  const padding = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+function withTimeout(promise, ms, label) {
+  return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout:' + label)), ms))]);
+}
+// Asked right after login (tied to a known account). Fails silently: push is a nice-to-have.
+// iOS only supports it in the app added to the home screen (16.4+).
+async function subscribeToPush(askPermission = true) {
+  try {
+    if (!isLoggedIn() || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    let perm = Notification.permission;
+    if (perm !== 'granted') {
+      if (!askPermission) return;
+      perm = await withTimeout(Notification.requestPermission(), 15000, 'permission');
+      if (perm !== 'granted') return;
+    }
+    const reg = await withTimeout(navigator.serviceWorker.ready, 8000, 'sw-ready');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const { key } = await (await fetch('/api/push/vapid-public-key')).json();
+      if (!key) return;
+      sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) }), 8000, 'subscribe');
+    }
+    await apiPost('/api/push/subscribe', { subscription: sub.toJSON() });
+  } catch (e) { console.error('Push subscription failed', e); }
+}
+// Every app load / return to foreground: re-sends an existing subscription (the server de-dupes)
+// so a pruned one repairs itself. Never asks for permission on its own.
+function ensurePushSubscription() { subscribeToPush(false); }
 
 // ══════════════════════════════════════════════
 //  PARSING  (handle both , and . as decimal)
@@ -1348,7 +1644,8 @@ function derive() { return deriveData(state); }
 // ══════════════════════════════════════════════
 function buildTabs() {
   const bar = document.getElementById('tab-bar');
-  let html = `<button class="tab-btn active" data-tab="current" onclick="switchTab('current')">${state.year || '–'} <span class="tab-tag">Aktuellt</span></button>`;
+  let html = `<button class="tab-btn${activeTab === 'current' ? ' active' : ''}" data-tab="current" onclick="switchTab('current')">${state.year || '–'} <span class="tab-tag">Aktuellt</span></button>`;
+  html += `<button class="tab-btn${activeTab === 'maraton' ? ' active' : ''}" data-tab="maraton" onclick="switchTab('maraton')">🏃 Maraton</button>`;
   if (state.history && state.history.length > 0) {
     state.history.slice().sort((a,b) => b.year - a.year).forEach(h => {
       html += `<button class="tab-btn" data-tab="${h.year}" onclick="switchTab(${h.year})">${h.year}</button>`;
@@ -1363,12 +1660,11 @@ function switchTab(tab) {
     b.classList.toggle('active', b.dataset.tab == tab));
 
   const isCurrent = tab === 'current';
+  const isMaraton = tab === 'maraton';
   document.getElementById('view-current').style.display = isCurrent ? '' : 'none';
-  document.getElementById('view-history').style.display = isCurrent ? 'none' : '';
-  document.getElementById('lock-btn').style.display = isCurrent ? '' : 'none';
-  document.getElementById('new-year-btn').style.display = isCurrent ? '' : 'none';
-  document.getElementById('save-btn').style.display = (isCurrent && !state.locked) ? '' : 'none';
-  document.getElementById('save-status').style.display = (isCurrent && !state.locked) ? '' : 'none';
+  document.getElementById('view-history').style.display = isCurrent || isMaraton ? 'none' : '';
+  document.getElementById('view-maraton').style.display = isMaraton ? '' : 'none';
+  if (isMaraton) { applyLockUI(); renderMaraton(); return; }
 
   applyLockUI();
   if (!isCurrent) { histActiveSubTab = 'oversikt'; renderHistoryView(tab); }
@@ -1386,6 +1682,8 @@ function buildSubTabs() {
     { id: 'scramble',    label: '⛳ 2v2 Scramble' },
     { id: 'mat',         label: '🍽️ Mat och Dryck' },
   ];
+  if (isAdmin()) tabs.push({ id: 'admin', label: '🛠️ Admin' });
+  if (activeSubTab === 'admin' && !isAdmin()) switchSubTab('oversikt');
   bar.innerHTML = tabs.map(t =>
     `<button class="subtab-btn${t.id === activeSubTab ? ' active' : ''}"
       data-subtab="${t.id}" onclick="switchSubTab('${t.id}')">${t.label}</button>`
@@ -1396,7 +1694,7 @@ function switchSubTab(tab) {
   activeSubTab = tab;
   document.querySelectorAll('.subtab-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.subtab === tab));
-  ['oversikt','golf','scramble4','skytte','dart','scramble','mat'].forEach(t => {
+  ['oversikt','golf','scramble4','skytte','dart','scramble','mat','admin'].forEach(t => {
     const el = document.getElementById(`sub-view-${t}`);
     if (el) el.style.display = t === tab ? '' : 'none';
   });
@@ -1653,6 +1951,7 @@ function renderHistoryView(year) {
     </div>
     <div class="subtab-bar" style="border-bottom:2px solid #e8e8e8">${subtabBar}</div>
     <div>${content}</div>`;
+  applyPermissions();
 }
 
 function histOversiktHtml(d, hist, year) {
@@ -2120,7 +2419,24 @@ function render() {
     renderScramble(d, 'scramble-section-tab');
   } else if (activeSubTab === 'mat') {
     renderMatOchDryck();
+  } else if (activeSubTab === 'admin') {
+    renderAdminTab();
   }
+  applyPermissions();
+}
+
+// Non-admins see everything but can't edit it (the server refuses anyway): every input in the
+// year views is disabled except the scorecard for their own boll and, when logged in, Mat och Dryck.
+function applyPermissions() {
+  const admin = isAdmin();
+  document.body.classList.toggle('is-admin', admin);
+  document.querySelectorAll('#view-current input, #view-current select, #view-current textarea, #view-current button, #view-history input, #view-history select, #view-history button')
+    .forEach(el => {
+      const allowed = admin || el.matches('.subtab-btn, .tab-btn, .allow-view') || !!el.closest('.scorecard')
+        || (!!el.closest('#sub-view-mat') && isLoggedIn());
+      if (!allowed) { if (!el.disabled) { el.disabled = true; el.dataset.permDisabled = '1'; } }
+      else if (el.dataset.permDisabled) { el.disabled = false; delete el.dataset.permDisabled; }
+    });
 }
 
 function withFocus(fn) {
@@ -2280,7 +2596,8 @@ function renderKlaner(d) {
         const el = document.getElementById(`inp-${ki}-${pi}-${f}`);
         if (el) {
           const raw = state.klaner[ki].spelare[pi][f];
-          el.value = raw !== null ? String(raw) : '';
+          el.value = raw !== null && raw !== undefined ? String(raw)
+            : (f === 'slag' && state.klaner[ki].spelare[pi]._hidden && holeStats(state.klaner[ki].spelare[pi].holes).played >= 14 ? '🤫' : '');
           el.classList.toggle('filled', raw !== null);
         }
       });
@@ -2298,10 +2615,10 @@ function renderKlaner(d) {
       ks.className = 'klan-scramble';
       ks.innerHTML = `
         <div class="scramble-input-group">
-          <label>Klan Slag (scramble)</label>
-          <input class="gc-input" type="text" inputmode="numeric"
-            id="klan-slag-${ki}" placeholder="ex. 69"
-            oninput="onKlanSlag(${ki},this)">
+          <label>Klan Slag (4-mannascramble)</label>
+          <input class="gc-input" type="text" readonly
+            id="klan-slag-${ki}" placeholder="–" style="background:#f5f5f5;cursor:default"
+            title="Anges hål för hål under 4-Man Scramble">
         </div>
         <div class="scramble-stats" id="klan-stats-${ki}"></div>`;
       card.appendChild(ks);
@@ -2310,9 +2627,9 @@ function renderKlaner(d) {
     // Update klan slag input
     const ksEl = document.getElementById(`klan-slag-${ki}`);
     if (ksEl && document.activeElement !== ksEl) {
-      const raw = state.klaner[ki].klan_slag;
-      ksEl.value = raw !== null ? String(raw) : '';
-      ksEl.classList.toggle('filled', raw !== null);
+      const raw = state.klaner[ki].klan_scramble_gross ?? state.klaner[ki].klan_slag;
+      ksEl.value = raw !== null && raw !== undefined ? String(raw) : (state.klaner[ki]._hidden && holeStats(state.klaner[ki].scramble_holes).played >= 14 ? '🤫' : '');
+      ksEl.classList.toggle('filled', raw !== null && raw !== undefined);
     }
 
     // Update klan stats
@@ -2338,6 +2655,197 @@ function renderKlaner(d) {
 // ══════════════════════════════════════════════
 //  SPORT TAB RENDERS
 // ══════════════════════════════════════════════
+// ══════════════════════════════════════════════
+//  SCOREKORT (hål för hål)
+// ══════════════════════════════════════════════
+const HIDDEN_FROM = 15; // holes 15–18 are hidden from everyone outside the boll until the admin reveals them
+let scorecardHole = 1;
+let scorecardBollIdx = null;   // admin's chosen boll
+const scorePending = new Set();
+const _scoreTimers = {};
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function courseHoles() {
+  const h = state.course && state.course.holes;
+  return Array.isArray(h) && h.length === 18 ? h : Array.from({ length: 18 }, (_, i) => ({ par: 4, index: i + 1 }));
+}
+function findPlayer(namn) {
+  for (let ki = 0; ki < state.klaner.length; ki++) {
+    const pi = state.klaner[ki].spelare.findIndex(p => p.namn === namn);
+    if (pi >= 0) return { ki, pi, klan: state.klaner[ki], p: state.klaner[ki].spelare[pi] };
+  }
+  return null;
+}
+function holeStats(holes) {
+  const ch = courseHoles();
+  let played = 0, strokes = 0, toPar = 0;
+  (holes || []).forEach((v, i) => {
+    if (Number.isInteger(v)) { played++; strokes += v; toPar += v - (parseInt2(ch[i].par) || 4); }
+  });
+  return { played, strokes, toPar };
+}
+function fmtToPar(n) { return n === 0 ? 'E' : (n > 0 ? '+' + n : String(n)); }
+function scoreTag(strokes, par) {
+  if (!Number.isInteger(strokes)) return null;
+  if (strokes === 1) return ['hio', 'HIO'];
+  const d = strokes - par;
+  if (d <= -3) return ['albatross', 'Albatross'];
+  if (d === -2) return ['eagle', 'Eagle'];
+  if (d === -1) return ['birdie', 'Birdie'];
+  if (d === 0) return ['par', 'Par'];
+  if (d === 1) return ['bogey', 'Bogey'];
+  return ['double', '+' + d];
+}
+function cellClass(v, par) {
+  if (!Number.isInteger(v)) return '';
+  const d = v - par;
+  if (d <= -2 || v === 1) return 'sc-c-eagle';
+  if (d === -1) return 'sc-c-under';
+  if (d >= 1) return 'sc-c-over';
+  return '';
+}
+function scorecardBoll() {
+  const bollar = state.bollar || [];
+  if (isAdmin()) {
+    if (scorecardBollIdx === null) {
+      const mine = bollar.findIndex(b => b.includes(myPlayer()));
+      scorecardBollIdx = mine >= 0 ? mine : 0;
+    }
+    return bollar[scorecardBollIdx] || [];
+  }
+  return myBoll();
+}
+
+function scorecardHtml() {
+  if (!isLoggedIn()) {
+    return `<div class="scorecard"><div class="sc-head"><h2>📝 Scorekort</h2></div>
+      <div class="sc-note" style="padding:16px">Logga in för att föra scorekort för dig och din boll.
+      <button class="admin-btn allow-view" style="margin-left:8px" onclick="showLoginModal()">Logga in</button></div></div>`;
+  }
+  const boll = scorecardBoll();
+  const ch = courseHoles();
+  const h = scorecardHole;
+  const par = parseInt2(ch[h - 1].par) || 4;
+  const players = boll.map(findPlayer).filter(Boolean);
+  if (!players.length) {
+    return `<div class="scorecard"><div class="sc-head"><h2>📝 Scorekort</h2></div>
+      <div class="sc-note" style="padding:16px">Du är inte med i någon boll i år – be admin lägga in dig.</div></div>`;
+  }
+  const bollSelect = isAdmin() ? `<select onchange="scorecardBollIdx=+this.value;render()">${(state.bollar || []).map((b, i) =>
+      `<option value="${i}" ${i === scorecardBollIdx ? 'selected' : ''}>Boll ${i + 1}: ${esc(b.map(n => n.split(' ')[0]).join(', '))}</option>`).join('')}</select>` : '';
+  const holeBtns = ch.map((hh, i) => {
+    const done = players.every(x => Number.isInteger((x.p.holes || [])[i]));
+    return `<button class="sc-hole-btn${i + 1 === h ? ' active' : ''}${done ? ' done' : ''}${i + 1 >= HIDDEN_FROM && state.holes_hidden ? ' secret' : ''}"
+      onclick="scorecardHole=${i + 1};render()">${i + 1}</button>`;
+  }).join('');
+  const rows = players.map(x => {
+    const v = (x.p.holes || [])[h - 1];
+    const tag = scoreTag(v, par);
+    const st = holeStats(x.p.holes);
+    const nm = esc(x.p.namn);
+    return `<div class="sc-row">
+      <div class="sc-name"><span class="klan-dot" style="background:${x.klan.color};display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px"></span>${esc(x.p.gc_name || x.p.namn)}
+        ${tag ? `<span class="sc-badge sc-tag-${tag[0]}">${tag[1]}</span>` : ''}
+        <small>${st.played ? `${fmtToPar(st.toPar)} · ${st.strokes} slag · ${st.played} hål` : 'Inga hål än'}</small></div>
+      <div class="sc-step">
+        <button class="sc-clear" title="Rensa" onclick="setHoleScore('${nm}',${h},null)">✕</button>
+        <button onclick="stepHoleScore('${nm}',${h},-1)">−</button>
+        <div class="sc-val${Number.isInteger(v) ? '' : ' empty'}">${Number.isInteger(v) ? v : '–'}</div>
+        <button onclick="stepHoleScore('${nm}',${h},1)">+</button>
+      </div>
+    </div>`;
+  }).join('');
+  const grid = `<div class="sc-grid-wrap"><table class="sc-grid">
+    <thead><tr><th></th>${ch.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>Tot</th></tr>
+    <tr><th>Par</th>${ch.map(hh => `<th>${hh.par}</th>`).join('')}<th>${ch.reduce((a, hh) => a + (parseInt2(hh.par) || 0), 0)}</th></tr></thead>
+    <tbody>${players.map((x, xi) => {
+      const st = holeStats(x.p.holes);
+      return `<tr><td class="nm">${esc((x.p.gc_name || x.p.namn).replace('Sir ', ''))}</td>${ch.map((hh, i) => {
+        const v = (x.p.holes || [])[i];
+        return `<td class="${cellClass(v, parseInt2(hh.par) || 4)}"><input id="scg-${xi}-${i}" inputmode="numeric" value="${Number.isInteger(v) ? v : ''}"
+          onchange="setHoleScore('${esc(x.p.namn)}',${i + 1},this.value)"></td>`;
+      }).join('')}<td><b>${st.played === 18 ? st.strokes : (st.played ? fmtToPar(st.toPar) : '')}</b></td></tr>`;
+    }).join('')}</tbody></table></div>`;
+  return `<div class="scorecard">
+    <div class="sc-head"><h2>📝 Scorekort${isAdmin() ? '' : ' – din boll'}</h2>${bollSelect}</div>
+    <div class="sc-holes">${holeBtns}</div>
+    <div class="sc-current">
+      <button class="sc-nav" onclick="scorecardHole=Math.max(1,scorecardHole-1);render()">◀</button>
+      <div class="sc-title">Hål ${h}<span class="sc-sub">Par ${par} · Index ${ch[h - 1].index}</span></div>
+      <button class="sc-nav" onclick="scorecardHole=Math.min(18,scorecardHole+1);render()">▶</button>
+    </div>
+    ${rows}
+    ${grid}
+    <div class="sc-note">${state.holes_hidden ? '🤫 Hål 15–18 syns bara för er boll tills admin avslöjar dem på prisutdelningen.' : '✅ Alla hål är avslöjade.'}
+      Sparas direkt när du trycker.</div>
+  </div>`;
+}
+
+function stepHoleScore(namn, hole, delta) {
+  const x = findPlayer(namn);
+  if (!x) return;
+  const par = parseInt2(courseHoles()[hole - 1].par) || 4;
+  const cur = (x.p.holes || [])[hole - 1];
+  let next = Number.isInteger(cur) ? cur + delta : (delta > 0 ? par : par - 1);
+  next = Math.max(1, Math.min(15, next));
+  setHoleScore(namn, hole, next);
+}
+
+function setHoleScore(namn, hole, value) {
+  const x = findPlayer(namn);
+  if (!x || !canEnterFor(namn)) return;
+  let v = value === null || value === '' ? null : parseInt2(value);
+  if (v !== null && (v < 1 || v > 15)) { showToast('Antal slag måste vara 1–15', true); render(); return; }
+  if (!Array.isArray(x.p.holes)) x.p.holes = Array(18).fill(null);
+  x.p.holes[hole - 1] = v;
+  x.p.slag = x.p.holes.every(Number.isInteger) ? x.p.holes.reduce((a, b) => a + b, 0) : null;
+  render();
+  const key = namn + '|' + hole;
+  scorePending.add(key);
+  clearTimeout(_scoreTimers[key]);
+  _scoreTimers[key] = setTimeout(async () => {
+    const j = await apiPost('/api/score/hole', { player: namn, hole, strokes: v });
+    scorePending.delete(key);
+    if (!j.ok) { showToast('⚠️ ' + (j.message || 'Kunde inte spara'), true); loadData(); }
+  }, 400);
+}
+
+function liveLeaderboardHtml(d) {
+  const rows = [];
+  d.klaner.forEach(k => k.spelare.forEach(p => {
+    const st = holeStats(p.holes);
+    if (st.played || p._hidden_played) rows.push({ p, k, st });
+  }));
+  if (!rows.length) return '';
+  rows.sort((a, b) => a.st.toPar - b.st.toPar || b.st.played - a.st.played);
+  return `<div class="results-card" style="margin-bottom:18px">
+    <h2>⛳ Livescore singel (brutto)</h2>
+    <table class="res-table live-lb"><thead><tr><th>#</th><th class="left">Spelare</th><th>Mot par</th><th>Hål</th><th>Slag</th><th>Golf p</th></tr></thead>
+    <tbody>${rows.map((r, i) => {
+      const hiddenNote = r.p._hidden ? ` <span title="Hål 15–18 är dolda">🤫</span>` : '';
+      const thru = r.st.played + (r.p._hidden_played || 0);
+      return `<tr><td>${i + 1}</td>
+        <td class="left"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${r.k.color};margin-right:5px"></span>${esc(r.p.gc_name || r.p.namn)}</td>
+        <td class="topar ${r.st.toPar < 0 ? 'under' : (r.st.toPar > 0 ? 'over' : '')}">${fmtToPar(r.st.toPar)}${hiddenNote}</td>
+        <td>${thru === 18 ? 'F' : thru}</td><td>${r.p._slag ?? '–'}</td><td>${r.p._golf ?? '–'}</td></tr>`;
+    }).join('')}</tbody></table>
+    ${state.holes_hidden ? '<div class="sc-note" style="padding:6px 0 0">Mot par räknas bara på de hål du får se. Totaler och golfpoäng visas när hål 15–18 är avslöjade.</div>' : ''}
+  </div>`;
+}
+
+function bollarHtml() {
+  const bollar = state.bollar || [];
+  if (!bollar.length) return '';
+  return `<div class="startlista-card"><div class="startlista-header"><h2>⛳ Bollar ${state.year || ''}</h2>
+    <span class="startlista-sub">Två bilar per boll${isAdmin() ? ' – ändras under Admin' : ''}</span></div>
+    <div class="startlista-pairs">${bollar.map((b, i) => `<div class="start-pair"><div class="car-label">Boll ${i + 1}</div>${b.map(nm => {
+      const x = findPlayer(nm);
+      return `<div class="start-player"><span class="start-dot" style="background:${x ? x.klan.color : '#999'}"></span><span class="start-name">${esc(nm)}</span></div>`;
+    }).join('')}</div>`).join('')}</div></div>`;
+}
+
 function renderGolfTab(d) {
   const el = document.getElementById('sub-view-golf');
   if (!el) return;
@@ -2346,16 +2854,15 @@ function renderGolfTab(d) {
       <div class="course-bar">
         <div class="course-field">🏌️ Bana:
           <input type="text" class="gc-input-small" id="golf-course-name"
-            value="${state.course?.name || ''}" placeholder="Banans namn"
+            value="${esc(state.course?.name || '')}" placeholder="Banans namn"
             oninput="state.course.name=this.value;document.getElementById('course-name-input').value=this.value;updateSubtitle();markUnsaved();">
         </div>
-        <div class="course-field">Par:
-          <input type="text" inputmode="numeric" class="gc-input-small narrow" id="golf-course-par"
-            value="${state.course?.par || ''}" placeholder="72"
-            oninput="state.course.par=this.value;document.getElementById('course-par-input').value=this.value;updateSubtitle();markUnsaved();render();">
-        </div>
+        <div class="course-field">Par: <b>${courseHoles().reduce((a, h) => a + (parseInt2(h.par) || 0), 0)}</b></div>
       </div>
       <main>
+        ${scorecardHtml()}
+        ${liveLeaderboardHtml(d)}
+        ${bollarHtml()}
         ${startlistaHtml()}
         <div class="klaner-grid">
           ${d.klaner.map((klan, ki) => `
@@ -2368,32 +2875,24 @@ function renderGolfTab(d) {
                 </div>
               </div>
               <div style="padding:14px 16px">
-                <div class="input-group" style="margin-bottom:14px">
-                  <label>Klan Slag (scramble)</label>
-                  <input class="gc-input${state.klaner[ki].klan_slag !== null ? ' filled' : ''}" type="text" inputmode="numeric"
-                    id="golf-klanslag-${ki}" value="${state.klaner[ki].klan_slag ?? ''}"
-                    placeholder="ex. 69" oninput="onKlanSlag(${ki},this)">
-                </div>
                 <table class="sport-tab-table">
                   <thead><tr>
                     <th class="left">Spelare</th><th>HCP</th><th>Slag</th>
                     <th>SHcp</th><th class="green">Golf pts</th>
                   </tr></thead>
                   <tbody>
-                    ${klan.spelare.map((p, pi) => `
+                    ${klan.spelare.map((p, pi) => {
+                      const st = holeStats(p.holes);
+                      const slagTxt = p._slag !== null ? p._slag
+                        : (p._hidden && st.played >= 14 ? '🤫' : (st.played ? `${fmtToPar(st.toPar)} (${st.played})` : '–'));
+                      return `
                       <tr>
-                        <td class="stt-name">${p.namn}</td>
-                        <td><input class="tab-input${state.klaner[ki].spelare[pi].hcp !== null ? ' filled' : ''}" type="text" inputmode="decimal"
-                          id="gt-hcp-${ki}-${pi}"
-                          value="${state.klaner[ki].spelare[pi].hcp !== null ? String(state.klaner[ki].spelare[pi].hcp).replace('.',',') : ''}"
-                          placeholder="HCP" readonly style="background:#f0f0f0;cursor:default;opacity:0.7"></td>
-                        <td><input class="tab-input${state.klaner[ki].spelare[pi].slag !== null ? ' filled' : ''}" type="text" inputmode="numeric"
-                          id="gt-slag-${ki}-${pi}"
-                          value="${state.klaner[ki].spelare[pi].slag ?? ''}"
-                          placeholder="Slag" oninput="onInput(${ki},${pi},'slag',this)"></td>
+                        <td class="stt-name">${esc(p.namn)}</td>
+                        <td class="stt-calc">${p._hcp !== null ? String(p._hcp).replace('.', ',') : '–'}</td>
+                        <td class="stt-calc">${slagTxt}</td>
                         <td class="stt-calc">${p._shcp !== null ? p._shcp : '–'}</td>
                         <td class="stt-calc green">${p._golf !== null ? p._golf : '–'}</td>
-                      </tr>`).join('')}
+                      </tr>`; }).join('')}
                   </tbody>
                 </table>
               </div>
@@ -2678,39 +3177,45 @@ function renderResults(d) {
 function renderFyrMannScrambleTab(d) {
   const el = document.getElementById('sub-view-scramble4');
   if (!el) return;
+  const ch = courseHoles();
+  const admin = isAdmin();
+  const myKlan = (findPlayer(myPlayer()) || {}).klan;
   withFocus(() => {
-    const par = d.course_par || 72;
     const cards = d.klaner.map((k, ki) => {
-      const grossVal = state.klaner[ki].klan_scramble_gross ?? '';
-      const hcp = k._khRaw !== null ? fmtN(k._khRaw) : '–';
-      const slope = k._kslope !== null ? k._kslope : '–';
-      const netslag = k._kslag_net !== null ? k._kslag_net : '–';
-      const gpts = k._kgolfScramble !== null ? k._kgolfScramble : '–';
+      const holes = state.klaner[ki].scramble_holes || Array(18).fill(null);
+      const st = holeStats(holes);
+      const gross = k.klan_scramble_gross ?? k.klan_slag ?? null;
+      const hidden = !!state.klaner[ki]._hidden;
+      const cells = ch.map((hh, i) => {
+        const v = holes[i];
+        const par = parseInt2(hh.par) || 4;
+        const secret = hidden && i + 1 >= HIDDEN_FROM;
+        const inner = admin
+          ? `<input id="s4h-${ki}-${i}" inputmode="numeric" value="${Number.isInteger(v) ? v : ''}" onchange="setScrambleHole('${k.id}',${i + 1},this.value)">`
+          : (secret ? '🤫' : (Number.isInteger(v) ? v : ''));
+        return `<td class="${secret ? 'sc-c-hidden' : cellClass(v, par)}">${inner}</td>`;
+      }).join('');
       return `
         <div class="klan-card" style="margin-bottom:14px">
           <div class="klan-header" style="background:${k.color || '#555'}">
             <span class="klan-name">${k.name}</span>
           </div>
-          <div style="padding:16px">
-            <div class="input-group" style="margin-bottom:14px">
-              <label>Brutto slag (lagets totala)</label>
-              <input class="gc-input${grossVal !== '' ? ' filled' : ''}" type="text" inputmode="numeric"
-                id="s4-gross-${ki}" value="${grossVal}"
-                placeholder="ex. 74"
-                oninput="onKlan4ManScramble(${ki},this)">
-            </div>
-            <table class="sport-tab-table">
+          <div style="padding:12px 4px 16px">
+            <div class="sc-grid-wrap"><table class="sc-grid">
+              <thead><tr><th></th>${ch.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>Tot</th></tr>
+              <tr><th>Par</th>${ch.map(hh => `<th>${hh.par}</th>`).join('')}<th>${ch.reduce((a, hh) => a + (parseInt2(hh.par) || 0), 0)}</th></tr></thead>
+              <tbody><tr><td class="nm">Slag</td>${cells}<td><b>${gross ?? (st.played ? fmtToPar(st.toPar) : '')}</b></td></tr></tbody>
+            </table></div>
+            <table class="sport-tab-table" style="margin:8px 12px 0;width:calc(100% - 24px)">
               <thead><tr>
-                <th class="left">Klan HCP</th>
-                <th>Spelhandicap (slope)</th>
-                <th>Netto slag</th>
-                <th class="green">Golf pts</th>
+                <th class="left">Klan HCP</th><th>Spelhandicap</th><th>Brutto</th><th>Netto slag</th><th class="green">Golf pts</th>
               </tr></thead>
               <tbody><tr>
-                <td>${hcp}</td>
-                <td>${slope}</td>
-                <td class="stt-calc">${netslag}</td>
-                <td class="stt-calc green">${gpts}</td>
+                <td>${k._khRaw !== null ? fmtN(k._khRaw) : '–'}</td>
+                <td>${k._kslope !== null ? k._kslope : '–'}</td>
+                <td class="stt-calc">${gross ?? (hidden && st.played >= 14 ? '🤫' : (st.played ? `${fmtToPar(st.toPar)} (${st.played})` : '–'))}</td>
+                <td class="stt-calc">${k._kslag_net !== null ? k._kslag_net : '–'}</td>
+                <td class="stt-calc green">${k._kgolfScramble !== null ? k._kgolfScramble : '–'}</td>
               </tr></tbody>
             </table>
           </div>
@@ -2718,9 +3223,28 @@ function renderFyrMannScrambleTab(d) {
     }).join('');
 
     el.innerHTML = `<main style="padding:16px 14px 60px;max-width:900px;margin:0 auto">
-      <h2 style="margin-bottom:16px;font-size:18px">4-Man Scramble</h2>
+      <h2 style="margin-bottom:6px;font-size:18px">4-Man Scramble</h2>
+      <p class="admin-muted" style="margin:0 0 14px">${admin ? 'Fyll i lagets slag hål för hål.' : 'Admin fyller i lagets slag hål för hål.'}
+        ${state.holes_hidden ? ' 🤫 Hål 15–18 syns bara för den egna klanen tills de avslöjas.' : ''}</p>
       ${cards}
     </main>`;
+  });
+}
+
+function setScrambleHole(klanId, hole, value) {
+  if (!isAdmin()) return;
+  const k = state.klaner.find(x => x.id === klanId);
+  const v = value === '' || value === null ? null : parseInt2(value);
+  if (v !== null && (v < 1 || v > 15)) { showToast('Antal slag måste vara 1–15', true); render(); return; }
+  if (!Array.isArray(k.scramble_holes)) k.scramble_holes = Array(18).fill(null);
+  k.scramble_holes[hole - 1] = v;
+  k.klan_scramble_gross = k.scramble_holes.every(Number.isInteger) ? k.scramble_holes.reduce((a, b) => a + b, 0) : null;
+  render();
+  const key = 's4|' + klanId + '|' + hole;
+  scorePending.add(key);
+  apiPost('/api/score/scramble-hole', { klan: klanId, hole, strokes: v }).then(j => {
+    scorePending.delete(key);
+    if (!j.ok) { showToast('⚠️ ' + (j.message || 'Kunde inte spara'), true); loadData(); }
   });
 }
 
@@ -3081,9 +3605,9 @@ function renderMatOchDryck() {
   const olRows = ol.map((r, i) => {
     const summa = (parseNum(r.pris) || 0) * (parseNum(r.antal_flak) || 0) * flakSz;
     return `<tr>
-      <td><input class="md-inp" value="${r.namn}" oninput="onMdField('ol',${i},'namn',this.value)" onblur="render()"></td>
-      <td><input class="md-inp num" value="${r.pris}" oninput="onMdField('ol',${i},'pris',this.value)" onblur="render()"></td>
-      <td><input class="md-inp num" value="${r.antal_flak}" oninput="onMdField('ol',${i},'antal_flak',this.value)" onblur="render()"></td>
+      <td><input class="md-inp" value="${esc(r.namn)}" oninput="onMdField('ol',${i},'namn',this.value)" onblur="render()"></td>
+      <td><input class="md-inp num" value="${esc(r.pris)}" oninput="onMdField('ol',${i},'pris',this.value)" onblur="render()"></td>
+      <td><input class="md-inp num" value="${esc(r.antal_flak)}" oninput="onMdField('ol',${i},'antal_flak',this.value)" onblur="render()"></td>
       <td class="md-summa">${fmtN(summa, 1)}</td>
       <td><button class="md-del-btn" onclick="onMdDel('ol',${i})">✕</button></td>
     </tr>`;
@@ -3092,9 +3616,9 @@ function renderMatOchDryck() {
   const ovRows = ovrigt.map((r, i) => {
     const summa = (parseNum(r.pris) || 0) * (parseNum(r.antal) || 0);
     return `<tr>
-      <td><input class="md-inp" value="${r.namn}" oninput="onMdField('ovrigt',${i},'namn',this.value)" onblur="render()"></td>
-      <td><input class="md-inp num" value="${r.pris}" oninput="onMdField('ovrigt',${i},'pris',this.value)" onblur="render()"></td>
-      <td><input class="md-inp num" value="${r.antal}" oninput="onMdField('ovrigt',${i},'antal',this.value)" onblur="render()"></td>
+      <td><input class="md-inp" value="${esc(r.namn)}" oninput="onMdField('ovrigt',${i},'namn',this.value)" onblur="render()"></td>
+      <td><input class="md-inp num" value="${esc(r.pris)}" oninput="onMdField('ovrigt',${i},'pris',this.value)" onblur="render()"></td>
+      <td><input class="md-inp num" value="${esc(r.antal)}" oninput="onMdField('ovrigt',${i},'antal',this.value)" onblur="render()"></td>
       <td class="md-summa">${fmtN(summa, 1)}</td>
       <td><button class="md-del-btn" onclick="onMdDel('ovrigt',${i})">✕</button></td>
     </tr>`;
@@ -3111,8 +3635,8 @@ function renderMatOchDryck() {
     const rows = items.map((r, i) => `
       <div class="mat-row">
         <input type="checkbox" class="mat-check" ${r.klar ? 'checked' : ''} onchange="onMatKlar('${key}',${i},this.checked)">
-        <input class="md-inp mat-vara${r.klar ? ' klar' : ''}" value="${r.vara}" oninput="onMdMatField('${key}',${i},'vara',this.value)" onblur="render()">
-        <input class="md-inp num mat-antal" value="${r.antal}" placeholder="Antal" oninput="onMdMatField('${key}',${i},'antal',this.value)" onblur="render()">
+        <input class="md-inp mat-vara${r.klar ? ' klar' : ''}" value="${esc(r.vara)}" oninput="onMdMatField('${key}',${i},'vara',this.value)" onblur="render()">
+        <input class="md-inp num mat-antal" value="${esc(r.antal)}" placeholder="Antal" oninput="onMdMatField('${key}',${i},'antal',this.value)" onblur="render()">
         <button class="md-del-btn" onclick="onMatDel('${key}',${i})">✕</button>
       </div>`).join('');
     return `
@@ -3271,46 +3795,50 @@ function onKlanSlag(ki, el) {
   render();
 }
 
+// Admin-only autosave of the whole year. Players never save through here: their hole scores go
+// through /api/score/hole and Mat och Dryck through /api/mat (both checked server-side).
 function markUnsaved() {
-  if (!isLoggedIn() && activeSubTab !== 'mat') { showLoginModal(); return; }
+  if (activeTab === 'current' && activeSubTab === 'mat') { markMatUnsaved(); return; }
+  if (!isAdmin()) { if (!isLoggedIn()) showLoginModal(); return; }
   unsaved = true;
   document.getElementById('save-status').textContent = '● Osparade ändringar';
   clearTimeout(_autoSaveTimer);
-  _autoSaveTimer = setTimeout(async () => {
-    if (!unsaved || state.locked) return;
-    try {
-      const resp = await fetch('/api/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state)
-      });
-      const res = await resp.json();
-      if (res.status === 'ok') {
-        unsaved = false;
-        document.getElementById('save-status').textContent = '';
-      }
-    } catch(e) {
-      showToast('⚠️ Autosparning misslyckades – tryck Spara', true);
-    }
-  }, 1500);
+  _autoSaveTimer = setTimeout(() => { if (unsaved && !state.locked) saveData(true); }, 1500);
+}
+
+let _matTimer = null, matUnsaved = false;
+function markMatUnsaved() {
+  if (!isLoggedIn()) { showLoginModal(); return; }
+  matUnsaved = true;
+  clearTimeout(_matTimer);
+  _matTimer = setTimeout(async () => {
+    const j = await apiPost('/api/mat', { mat_och_dryck: state.mat_och_dryck });
+    if (j.ok) matUnsaved = false; else showToast('⚠️ Kunde inte spara: ' + j.message, true);
+  }, 800);
 }
 
 // ══════════════════════════════════════════════
 //  LOCK / NEW YEAR
 // ══════════════════════════════════════════════
 function applyLockUI() {
+  if (!state) return;
   const locked = !!state.locked;
+  const admin = isAdmin();
+  const isCurrent = activeTab === 'current';
   const vc = document.getElementById('view-current');
   const banner = document.getElementById('locked-banner');
   const lockBtn = document.getElementById('lock-btn');
   const saveBtn = document.getElementById('save-btn');
   const saveStatus = document.getElementById('save-status');
+  const newYearBtn = document.getElementById('new-year-btn');
 
   vc.classList.toggle('year-locked', locked);
-  if (banner) banner.style.display = locked ? '' : 'none';
-  if (lockBtn) lockBtn.textContent = locked ? '🔒' : '🔓';
-  if (saveBtn) saveBtn.style.display = locked ? 'none' : '';
-  if (saveStatus) saveStatus.style.display = locked ? 'none' : '';
+  if (banner) banner.style.display = locked && isCurrent ? '' : 'none';
+  if (banner) banner.textContent = admin ? '🔒 Året är låst – klicka på låset i headern för att redigera' : '🔒 Året är låst';
+  if (lockBtn) { lockBtn.textContent = locked ? '🔒' : '🔓'; lockBtn.style.display = admin && isCurrent ? '' : 'none'; }
+  if (newYearBtn) newYearBtn.style.display = admin && isCurrent ? '' : 'none';
+  if (saveBtn) saveBtn.style.display = admin && isCurrent && !locked ? '' : 'none';
+  if (saveStatus) saveStatus.style.display = admin && isCurrent && !locked ? '' : 'none';
 }
 
 function toggleLock() {
@@ -3320,53 +3848,16 @@ function toggleLock() {
   if (!state.locked) render();
 }
 
-function newYear() {
-  const pw = prompt('Ange lösenord för att skapa nytt år:');
-  if (pw === null) return;
-  if (pw !== 'storsnopp1') { alert('Fel lösenord.'); return; }
+async function newYear() {
+  if (!isAdmin()) return;
   const next = (state.year || 2026) + 1;
-  if (!confirm(`Skapa ny säsong ${next}?\n\nNuvarande år (${state.year}) arkiveras i historiken men förblir olåst så att du kan fortsätta redigera det.\nAlla poäng och matcher nollställs för ${next}.`)) return;
-
-  const snapshot = {
-    year: state.year,
-    course: JSON.parse(JSON.stringify(state.course)),
-    klaner: JSON.parse(JSON.stringify(state.klaner)),
-    kgolf_formula: state.kgolf_formula || 'scramble_plus_snitt',
-    locked: false,
-    ...(state.scramble_enabled ? {
-      scramble_enabled: true,
-      scramble_course: state.scramble_course || null,
-      scramble_matches: JSON.parse(JSON.stringify(state.scramble_matches || [])),
-    } : {}),
-    ...(state.mat_och_dryck ? {
-      mat_och_dryck: JSON.parse(JSON.stringify(state.mat_och_dryck)),
-    } : {}),
-  };
-  if (!state.history) state.history = [];
-  state.history.unshift(snapshot);
-
-  state.year = next;
-  state.locked = false;
-  state.klaner.forEach(klan => {
-    klan.klan_slag = null;
-    klan.klan_scramble_gross = null;
-    klan.spelare.forEach(p => {
-      p.slag = null; p.skytte = null; p.dart = null;
-      p.skytte_rounds = [null, null, null, null];
-    });
-  });
-  if (state.scramble_matches) {
-    state.scramble_matches.forEach(m => {
-      m.playersA = [null, null]; m.playersB = [null, null];
-      m.rounds = [{ scoreA: null, scoreB: null }, { scoreA: null, scoreB: null }];
-    });
-  }
-  if (state.mat_och_dryck?.mat) {
-    state.mat_och_dryck.mat = { frukost: [], lunch: [], middag: [] };
-  }
-
-  buildTabs(); switchTab('current'); buildSubTabs(); updateSubtitle(); render();
-  markUnsaved();
+  if (!confirm(`Skapa ny säsong ${next}?\n\nNuvarande år (${state.year}) arkiveras i historiken men förblir olåst så att du kan fortsätta redigera det.\nAlla poäng, scorekort och matcher nollställs för ${next}.`)) return;
+  if (unsaved) await saveData();
+  const j = await apiPost('/api/admin/new-year');
+  if (!j.ok) { showToast('Fel: ' + j.message, true); return; }
+  showToast(`✓ Säsong ${j.year} skapad`);
+  await loadData();
+  switchTab('current');
 }
 
 function toggleHistScramble(year) {
@@ -3400,11 +3891,350 @@ function onHistKlanField(year, ki, field, val) {
   markUnsaved();
 }
 
+
+
+// ══════════════════════════════════════════════
+//  MARATON (alla år summerade + honorable mentions)
+// ══════════════════════════════════════════════
+let maraView = 'individ';
+// Same person spelled differently in different years → counted as one in Maraton.
+const NAME_ALIASES = { 'Calle Norelius': 'Calle Norlelius' };
+const canonName = n => NAME_ALIASES[n] || n;
+let maraSort = 'tot';
+
+function maratonYears() {
+  // Every archived year plus the current one (with whatever is visible of it right now).
+  const years = (state.history || []).map(h => ({ year: h.year, data: h, current: false }));
+  years.push({ year: state.year, data: state, current: true });
+  return years.sort((a, b) => a.year - b.year).map(y => ({ ...y, d: deriveData(y.data) }));
+}
+function displayName(namn) {
+  const x = findPlayer(namn);
+  return x ? (x.p.gc_name || x.p.namn) : namn;
+}
+
+function maratonStats() {
+  const years = maratonYears();
+  const players = {}, klaner = {};
+  const P = (namn, klan) => players[namn] = players[namn] || { namn, klanColor: klan.color, years: 0, golf: 0, sky: 0, dart: 0, tot: 0,
+    wins: 0, podiums: 0, lasts: 0, golfYears: [], slagYears: [], skyRounds: [], zeros: 0, holes: [], dartYears: [] };
+  const K = klan => klaner[klan.id] = klaner[klan.id] || { id: klan.id, name: klan.name, color: klan.color, years: 0,
+    golf: 0, four: 0, sky: 0, dart: 0, scr: 0, tot: 0, wins: 0, lasts: 0 };
+  years.forEach(y => {
+    const ranked = [];
+    y.d.klaner.forEach((klan, ki) => {
+      klan.spelare.forEach((p, pi) => {
+        if (p._tot === null) return;
+        const s = P(canonName(p.namn), klan);
+        s.klanColor = klan.color;
+        s.years++;
+        s.golf += p._golf || 0; s.sky += p._sky || 0; s.dart += p._dpts || 0; s.tot += p._tot;
+        if (p._golf !== null) s.golfYears.push({ year: y.year, v: p._golf });
+        if (p._slag !== null) s.slagYears.push({ year: y.year, v: p._slag });
+        if (p._dart !== null) s.dartYears.push({ year: y.year, v: p._dart });
+        (p.skytte_rounds || []).forEach(r => { const v = parseNum(r); if (v !== null) { s.skyRounds.push(v); if (v === 0) s.zeros++; } });
+        (p.holes || []).forEach((v, i) => { if (Number.isInteger(v)) s.holes.push({ year: y.year, hole: i + 1, v, par: parseInt2(((y.data.course || {}).holes || [])[i]?.par) || 4 }); });
+        ranked.push({ namn: canonName(p.namn), tot: p._tot });
+      });
+      if (klan._ktot !== null) {
+        const k = K(klan);
+        k.years++;
+        k.golf += klan._kgolf || 0; k.four += klan._kgolfScramble || 0; k.sky += klan._ksky || 0;
+        k.dart += klan._kdart || 0; k.scr += y.data.scramble_enabled ? (klan._scramblePts || 0) : 0; k.tot += klan._ktot;
+      }
+    });
+    ranked.sort((a, b) => b.tot - a.tot);
+    // Only finished years hand out wins and last places.
+    if (!y.current && ranked.length) {
+      ranked.forEach((r, i) => { if (i < 3) players[r.namn].podiums++; });
+      players[ranked[0].namn].wins++;
+      players[ranked[ranked.length - 1].namn].lasts++;
+      const kr = y.d.klaner.filter(k => k._ktot !== null).sort((a, b) => b._ktot - a._ktot);
+      if (kr.length) { klaner[kr[0].id].wins++; klaner[kr[kr.length - 1].id].lasts++; }
+    }
+  });
+  return { years, players: Object.values(players), klaner: Object.values(klaner) };
+}
+
+function honorableMentions(st) {
+  const out = [];
+  const ps = st.players;
+  // Best value; ties are kept in .all so a shared record names everyone who holds it.
+  const best = (arr, fn, dir = 1) => arr.reduce((b, x) => {
+    const v = fn(x);
+    if (v === null || v === undefined) return b;
+    if (!b || (v - b.v) * dir > 0) return { x, v, all: [x] };
+    if (v === b.v) b.all.push(x);
+    return b;
+  }, null);
+  const names = b => [...new Set(b.all.map(x => displayName(x.namn)))].join(', ');
+  const add = (neg, title, who, what) => { if (who) out.push({ neg, title, who, what }); };
+  const flat = key => ps.flatMap(p => p[key].map(e => ({ ...e, namn: p.namn })));
+
+  let b = best(ps, p => p.wins || null);
+  if (b) add(false, '🏆 Flest singelsegrar', names(b), `${b.v} vinst${b.v === 1 ? '' : 'er'}`);
+  b = best(flat('slagYears'), e => e.v, -1);
+  if (b) add(false, '⛳ Bästa golfrundan', displayName(b.x.namn), `${b.v} slag (${b.x.year})`);
+  b = best(flat('golfYears'), e => e.v);
+  if (b) add(false, '🏌️ Flest golfpoäng ett år', displayName(b.x.namn), `${b.v} p (${b.x.year})`);
+  b = best(flat('dartYears'), e => e.v);
+  if (b) add(false, '🎯 Vassaste dartpilen', displayName(b.x.namn), `${fmtN(b.v)} i dart (${b.x.year})`);
+  b = best(ps, p => p.skyRounds.length ? p.skyRounds.reduce((a, c) => a + c, 0) / p.skyRounds.length : null);
+  if (b) add(false, '🔫 Säkraste bössan', displayName(b.x.namn), `${fmtN(b.v)} duvor per runda i snitt`);
+  const birdies = ps.map(p => ({ namn: p.namn, n: p.holes.filter(h => h.v < h.par).length, hio: p.holes.filter(h => h.v === 1).length }));
+  b = best(birdies, x => x.n || null);
+  if (b) add(false, '🐦 Birdiemaskinen', names(b), `${b.v} ${b.v === 1 ? 'birdie' : 'birdies'} eller bättre`);
+  const hio = birdies.filter(x => x.hio);
+  if (hio.length) add(false, '🕳️ Hole in one-klubben', hio.map(x => displayName(x.namn)).join(', '), 'Legendstatus för evigt');
+  const jumps = ps.flatMap(p => p.golfYears.slice(1).map((e, i) => ({ namn: p.namn, year: e.year, d: e.v - p.golfYears[i].v })));
+  b = best(jumps, x => x.d > 0 ? x.d : null);
+  if (b) add(false, '📈 Årets lyft', displayName(b.x.namn), `+${b.v} golfpoäng jämfört med året innan (${b.x.year})`);
+  b = best(ps, p => p.podiums || null);
+  if (b) add(false, '🥇 Pallgäst', names(b), `${b.v} pallplatser`);
+
+  b = best(flat('slagYears'), e => e.v);
+  if (b) add(true, '🐌 Längsta rundan', displayName(b.x.namn), `${b.v} slag (${b.x.year})`);
+  b = best(ps, p => p.zeros || null);
+  if (b) add(true, '🦆 Duvornas bästa vän', names(b), `${b.v} skytterund${b.v === 1 ? 'a' : 'or'} utan träff`);
+  b = best(flat('dartYears'), e => e.v, -1);
+  if (b) add(true, '🎯 Tavlan i fara', displayName(b.x.namn), `${fmtN(b.v)} i dart (${b.x.year})`);
+  b = best(ps.flatMap(p => p.holes.map(h => ({ ...h, namn: p.namn }))), h => h.v - h.par);
+  if (b && b.v >= 3) add(true, '💣 Värsta hålet', displayName(b.x.namn), `${b.x.v} slag på hål ${b.x.hole} (par ${b.x.par}, ${b.x.year})`);
+  b = best(jumps, x => x.d < 0 ? -x.d : null);
+  if (b) add(true, '📉 Största raset', displayName(b.x.namn), `−${b.v} golfpoäng jämfört med året innan (${b.x.year})`);
+  b = best(ps, p => p.lasts || null);
+  if (b) add(true, '🥄 Träskeden', names(b), `${b.v} sistaplats${b.v === 1 ? '' : 'er'} i singel`);
+  b = best(st.klaner, k => k.lasts || null);
+  if (b) add(true, '🪦 Klanen på botten', [...new Set(b.all.map(k => k.name))].join(', '), `${b.v} sistaplats${b.v === 1 ? '' : 'er'}`);
+  return out;
+}
+
+function renderMaraton() {
+  const el = document.getElementById('view-maraton');
+  if (!el || !state) return;
+  const st = maratonStats();
+  const nYears = st.years.filter(y => !y.current).length;
+  const sortBtn = (key, label) => `<th class="sortable${maraSort === key ? ' sorted' : ''}" onclick="maraSort='${key}';renderMaraton()">${label}</th>`;
+  let table;
+  if (maraView === 'individ') {
+    const rows = st.players.slice().sort((a, b) => (b[maraSort] || 0) - (a[maraSort] || 0));
+    table = `<table class="res-table mara-table"><thead><tr><th>#</th><th class="left">Namn</th><th>År</th>
+      ${sortBtn('golf', 'Golf')}${sortBtn('sky', 'Skytte')}${sortBtn('dart', 'Dart')}${sortBtn('tot', 'Totalt')}
+      ${sortBtn('wins', '🏆')}${sortBtn('podiums', 'Pall')}<th>Snitt/år</th></tr></thead><tbody>
+      ${rows.map((p, i) => `<tr><td class="rank-num ${['gold', 'silver', 'bronze'][i] || ''}">${i + 1}</td>
+        <td class="left name-cell"><span class="klan-dot" style="background:${p.klanColor}"></span>${esc(displayName(p.namn))}</td>
+        <td>${p.years}</td><td>${fmtN(p.golf, 1)}</td><td>${fmtN(p.sky, 1)}</td><td>${fmtN(p.dart, 1)}</td>
+        <td class="total-cell">${fmtN(p.tot, 1)}</td><td>${p.wins || ''}</td><td>${p.podiums || ''}</td><td>${fmtN(p.tot / p.years, 1)}</td></tr>`).join('')}
+      </tbody></table>`;
+  } else {
+    const key = ['golf', 'four', 'sky', 'dart', 'scr', 'tot', 'wins'].includes(maraSort) ? maraSort : 'tot';
+    const rows = st.klaner.slice().sort((a, b) => (b[key] || 0) - (a[key] || 0));
+    table = `<table class="res-table mara-table"><thead><tr><th>#</th><th class="left">Klan</th><th>År</th>
+      ${sortBtn('golf', 'Golf')}${sortBtn('four', '4-man')}${sortBtn('sky', 'Skytte')}${sortBtn('dart', 'Dart')}${sortBtn('scr', '2v2')}${sortBtn('tot', 'Totalt')}${sortBtn('wins', '🏆')}</tr></thead><tbody>
+      ${rows.map((k, i) => `<tr><td class="rank-num ${['gold', 'silver', 'bronze'][i] || ''}">${i + 1}</td>
+        <td class="left name-cell"><span class="klan-dot" style="background:${k.color}"></span>${esc(k.name)}</td><td>${k.years}</td>
+        <td>${fmtN(k.golf, 1)}</td><td>${fmtN(k.four, 1)}</td><td>${fmtN(k.sky, 1)}</td><td>${fmtN(k.dart, 1)}</td><td>${fmtN(k.scr, 1)}</td>
+        <td class="total-cell">${fmtN(k.tot, 1)}</td><td>${k.wins || ''}</td></tr>`).join('')}
+      </tbody></table>`;
+  }
+  const hm = honorableMentions(st);
+  el.innerHTML = `<main class="mara-main">
+    <div class="results-card">
+      <h2>🏃 Maratontabell – ${nYears} avslutade år${st.years.some(y => y.current) ? ` + ${state.year} hittills` : ''}</h2>
+      <div class="mara-toggle">
+        <button class="${maraView === 'individ' ? 'on' : ''}" onclick="maraView='individ';renderMaraton()">👤 Individuellt</button>
+        <button class="${maraView === 'klan' ? 'on' : ''}" onclick="maraView='klan';renderMaraton()">🛡️ Klan</button>
+      </div>
+      <div class="table-scroll">${table}</div>
+      <div class="sc-note" style="padding:8px 0 0">Summan av alla år. Tryck på en kolumnrubrik för att sortera. Segrar, pallplatser och sistaplatser räknas bara för avslutade år.</div>
+    </div>
+    <h2 style="font-size:18px;margin:22px 0 10px">🎖️ Honorable mentions</h2>
+    <div class="hm-grid">${hm.map(h => `<div class="hm-card${h.neg ? ' neg' : ''}">
+      <div class="hm-title">${h.title}</div><div class="hm-who">${esc(h.who)}</div><div class="hm-what">${esc(h.what)}</div></div>`).join('')
+      || '<p class="admin-muted">Inget att visa än.</p>'}</div>
+  </main>`;
+}
+
+// ══════════════════════════════════════════════
+//  ADMIN
+// ══════════════════════════════════════════════
+let adminOverview = null, adminLoading = false, adminTargets = 'all', adminDelivery = null;
+let adminBollDraft = null, adminHolesDraft = null;
+
+async function loadAdminOverview() {
+  adminLoading = true;
+  const r = await apiFetch('/api/admin/overview');
+  adminLoading = false;
+  if (r.ok) adminOverview = await r.json();
+  if (activeSubTab === 'admin') render();
+}
+function fmtTime(iso) {
+  if (!iso) return '–';
+  try { return new Date(iso).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  catch { return iso; }
+}
+function renderAdminTab() {
+  const el = document.getElementById('sub-view-admin');
+  if (!el || !isAdmin()) return;
+  if (!adminOverview && !adminLoading) loadAdminOverview();
+  const ov = adminOverview || { users: [], players_without_account: [], push_log: [], vapid: true };
+  const roster = state.klaner.flatMap(k => k.spelare.map(p => p.namn));
+  if (!adminBollDraft) {
+    adminBollDraft = {};
+    (state.bollar || []).forEach((b, i) => b.forEach(nm => { adminBollDraft[nm] = i + 1; }));
+  }
+  if (!adminHolesDraft) adminHolesDraft = courseHoles().map(h => ({ par: h.par, index: h.index }));
+  const nBoll = Math.max(3, (state.bollar || []).length + 1);
+  const userRows = ov.users.map(u => `<tr>
+      <td><b>${esc(u.display_name)}</b><br><span class="admin-muted">${esc(u.username)}${u.is_admin ? ' · admin' : ''}${u.player_missing ? ' · <span class="bad">spelaren finns inte i år</span>' : ''}</span></td>
+      <td>${u.must_change_password ? '<span class="admin-muted">Ej inloggad än</span>' : 'Inloggad ' + fmtTime(u.last_login)}</td>
+      <td>${u.push_subscription_count ? `<span class="ok">🔔 ${u.push_subscription_count}</span>` : '<span class="admin-muted">ingen push</span>'}</td>
+    </tr>`).join('');
+  const chips = [`<span class="target-chip ${adminTargets === 'all' ? 'on' : ''}" onclick="adminTargets='all';render()">Alla</span>`]
+    .concat(ov.users.map(u => `<span class="target-chip ${Array.isArray(adminTargets) && adminTargets.includes(u.username) ? 'on' : ''}"
+      onclick="toggleAdminTarget('${esc(u.username)}')">${esc(u.display_name.split(' ')[0])}${u.push_subscription_count ? '' : ' (ingen push)'}</span>`)).join(' ');
+  el.innerHTML = `<main style="padding:16px 14px 60px;max-width:900px;margin:0 auto">
+    <div class="admin-card">
+      <h2>🤫 Dolda hål (15–18)</h2>
+      <p class="admin-muted" style="margin:0 0 8px">${state.holes_revealed
+        ? 'Hålen är avslöjade – alla ser allt.'
+        : 'Hålen är dolda. Varje spelare ser bara sin egen bolls hål 15–18 (och sin egen klans i 4-mannascramblen). Avslöja på prisutdelningen – då går en push ut till alla.'}</p>
+      <div class="admin-row">
+        <button class="admin-btn ${state.holes_revealed ? 'secondary' : ''}" onclick="adminReveal_(${!state.holes_revealed})">${state.holes_revealed ? 'Dölj igen' : '🏁 Avslöja hål 15–18'}</button>
+        ${state.holes_revealed ? '' : `<label class="admin-muted"><input type="checkbox" ${adminReveal ? 'checked' : ''} onchange="adminReveal=this.checked;loadData()"> Visa dolda hål för mig (bara på den här enheten)</label>`}
+      </div>
+    </div>
+
+    <div class="admin-card">
+      <h2>🔔 Konton och push</h2>
+      ${ov.vapid ? '' : '<p class="bad" style="font-size:13px">VAPID-nycklar saknas i Railway – inga pushnotiser kan skickas ännu.</p>'}
+      <table>${userRows || '<tr><td class="admin-muted">Laddar…</td></tr>'}</table>
+      <div class="admin-row"><button class="admin-btn secondary" onclick="adminOverview=null;render()">↻ Uppdatera</button>
+        <button class="admin-btn secondary" onclick="adminTestPush()">Skicka testnotis till mig</button></div>
+      ${ov.players_without_account.length ? `<h2 style="margin-top:14px">➕ Spelare utan konto</h2>
+        ${ov.players_without_account.map(nm => `<div class="admin-row"><span style="flex:1">${esc(nm)}</span>
+          <button class="admin-btn" onclick="adminCreateUser('${esc(nm)}')">Skapa konto</button></div>`).join('')}` : ''}
+      <h2 style="margin-top:14px">🔑 Återställ lösenord</h2>
+      <div class="admin-row">
+        <select id="adm-reset-user">${ov.users.map(u => `<option value="${esc(u.username)}">${esc(u.display_name)}</option>`).join('')}</select>
+        <input type="text" id="adm-reset-pw" placeholder="Tillfälligt lösenord">
+        <button class="admin-btn" onclick="adminResetPassword()">Återställ</button>
+      </div>
+      <p class="admin-muted">Personen får byta till ett eget lösenord vid nästa inloggning. Gamla inloggningar slutar fungera.</p>
+    </div>
+
+    <div class="admin-card">
+      <h2>📣 Skicka push</h2>
+      <div class="admin-row">${chips}</div>
+      <input type="text" id="adm-push-title" placeholder="Titel" style="width:100%;margin-bottom:6px">
+      <textarea id="adm-push-body" rows="2" placeholder="Text" style="width:100%"></textarea>
+      <div class="admin-row"><button class="admin-btn" onclick="adminSendPush()">Skicka</button></div>
+      ${adminDelivery ? `<table>${Object.entries(adminDelivery).map(([u, st]) =>
+        `<tr><td>${esc(u)}</td><td class="${st.startsWith('skickad') ? 'ok' : 'bad'}">${esc(st)}</td></tr>`).join('')}</table>` : ''}
+    </div>
+
+    <div class="admin-card">
+      <h2>⛳ Bollar</h2>
+      <p class="admin-muted" style="margin:0 0 8px">Standard: två bilar från startlistan per boll. Spelarna kan bara föra scorekort för sin egen boll.</p>
+      <table>${roster.map(nm => `<tr><td>${esc(nm)}</td><td><select onchange="adminBollDraft['${esc(nm)}']=+this.value">
+        ${Array.from({ length: nBoll }, (_, i) => `<option value="${i + 1}" ${adminBollDraft[nm] === i + 1 ? 'selected' : ''}>Boll ${i + 1}</option>`).join('')}
+        </select></td></tr>`).join('')}</table>
+      <div class="admin-row"><button class="admin-btn" onclick="adminSaveBollar()">Spara bollar</button>
+        <button class="admin-btn secondary" onclick="adminSaveBollar(true)">Återställ från startlistan</button></div>
+    </div>
+
+    <div class="admin-card">
+      <h2>🏌️ Banans hål (${esc(state.course?.name || '')})</h2>
+      <p class="admin-muted" style="margin:0 0 8px">Par avgör birdie/eagle. Förifyllt från banans scorekort – kontrollera mot klubbens officiella.</p>
+      <div class="sc-grid-wrap"><table class="sc-grid">
+        <thead><tr><th></th>${adminHolesDraft.map((_, i) => `<th>${i + 1}</th>`).join('')}</tr></thead>
+        <tbody>
+          <tr><td class="nm">Par</td>${adminHolesDraft.map((h, i) => `<td><input value="${h.par}" onchange="adminHolesDraft[${i}].par=this.value"></td>`).join('')}</tr>
+          <tr><td class="nm">Index</td>${adminHolesDraft.map((h, i) => `<td><input value="${h.index}" onchange="adminHolesDraft[${i}].index=this.value"></td>`).join('')}</tr>
+        </tbody></table></div>
+      <div class="admin-row"><button class="admin-btn" onclick="adminSaveHoles()">Spara hål</button></div>
+    </div>
+
+    <div class="admin-card">
+      <h2>📜 Push-logg</h2>
+      ${ov.push_log.length ? `<table>${ov.push_log.map(e => `<tr><td style="white-space:nowrap;vertical-align:top">${fmtTime(e.at)}</td>
+        <td><b>${esc(e.title)}</b><br>${esc(e.body)}<br><span class="admin-muted">${e.skipped ? esc(e.skipped)
+          : `${e.devices_sent || 0} enhet(er), ${e.users_reached || 0} personer`}</span></td></tr>`).join('')}</table>`
+        : '<p class="admin-muted">Inga notiser skickade än.</p>'}
+    </div>
+  </main>`;
+}
+function toggleAdminTarget(u) {
+  let t = Array.isArray(adminTargets) ? adminTargets.slice() : [];
+  t = t.includes(u) ? t.filter(x => x !== u) : t.concat(u);
+  adminTargets = t.length ? t : 'all';
+  render();
+}
+async function adminReveal_(revealed) {
+  if (revealed && !confirm('Avslöja hål 15–18 för alla? En push går ut till alla.')) return;
+  const j = await apiPost('/api/admin/reveal', { revealed });
+  if (!j.ok) return showToast('Fel: ' + j.message, true);
+  showToast(revealed ? '🏁 Hålen är avslöjade' : 'Hålen är dolda igen');
+  loadData();
+}
+async function adminTestPush() {
+  const j = await apiPost('/api/push/test');
+  adminDelivery = j.delivery || null;
+  showToast(j.ok ? 'Testnotis skickad' : 'Fel: ' + j.message, !j.ok);
+  render();
+}
+async function adminSendPush() {
+  const title = document.getElementById('adm-push-title').value.trim();
+  const body = document.getElementById('adm-push-body').value.trim();
+  if (!title || !body) return showToast('Titel och text krävs', true);
+  const j = await apiPost('/api/admin/push-broadcast', { title, body, targets: adminTargets });
+  if (!j.ok) return showToast('Fel: ' + j.message, true);
+  adminDelivery = j.delivery;
+  showToast('✓ Push skickad');
+  adminOverview = null;
+  render();
+}
+async function adminCreateUser(player) {
+  const j = await apiPost('/api/admin/create-user', { player });
+  if (!j.ok) return showToast('Fel: ' + j.message, true);
+  alert(`Konto skapat för ${player}\n\nAnvändarnamn: ${j.username}\nLösenord: ${j.password}\n\nByts vid första inloggningen.`);
+  adminOverview = null; render();
+}
+async function adminResetPassword() {
+  const target_username = document.getElementById('adm-reset-user').value;
+  const new_password = document.getElementById('adm-reset-pw').value.trim();
+  if (!new_password) return showToast('Skriv ett tillfälligt lösenord', true);
+  const j = await apiPost('/api/admin/reset-password', { target_username, new_password });
+  showToast(j.ok ? '✓ Lösenordet är återställt' : 'Fel: ' + j.message, !j.ok);
+  if (j.ok) { adminOverview = null; render(); }
+}
+async function adminSaveBollar(reset = false) {
+  let payload = { reset: true };
+  if (!reset) {
+    const groups = {};
+    Object.entries(adminBollDraft).forEach(([nm, b]) => { (groups[b] = groups[b] || []).push(nm); });
+    payload = { bollar: Object.keys(groups).sort((a, b) => a - b).map(k => groups[k]) };
+  }
+  const j = await apiPost('/api/admin/bollar', payload);
+  if (!j.ok) return showToast('Fel: ' + j.message, true);
+  adminBollDraft = null; scorecardBollIdx = null;
+  showToast('✓ Bollar sparade');
+  loadData();
+}
+async function adminSaveHoles() {
+  const j = await apiPost('/api/admin/course-holes', { holes: adminHolesDraft });
+  if (!j.ok) return showToast('Fel: ' + j.message, true);
+  adminHolesDraft = null;
+  showToast('✓ Hålen är sparade');
+  loadData();
+}
+
 // ══════════════════════════════════════════════
 //  LOAD / SAVE
 // ══════════════════════════════════════════════
+function dataUrl() { return '/api/data' + (isAdmin() && adminReveal ? '?reveal=1' : ''); }
 async function loadData() {
-  const resp = await fetch('/api/data');
+  const resp = await apiFetch(dataUrl());
   state = await resp.json();
 
   // Init missing fields (backwards compat) — track if anything changed so we
@@ -3489,7 +4319,7 @@ async function loadData() {
   if (state.history) {
     state.history.forEach(h => { if (h.locked === undefined) { h.locked = true; _migrated = true; } });
   }
-  if (_migrated) markUnsaved(); // autosave will persist the migrated state to DB
+  if (_migrated && isAdmin()) markUnsaved(); // autosave will persist the migrated state to DB
 
   document.getElementById('course-name-input').value = state.course.name || '';
   document.getElementById('course-par-input').value  = state.course.par  || 72;
@@ -3523,25 +4353,20 @@ async function loadData() {
   });
 }
 
-async function saveData() {
-  if (!isLoggedIn()) { showLoginModal(); return; }
+async function saveData(silent = false) {
+  if (!isAdmin()) { if (!isLoggedIn()) showLoginModal(); return; }
   clearTimeout(_autoSaveTimer);
   const btn = document.getElementById('save-btn');
   btn.disabled = true;
   btn.textContent = '⏳ Sparar…';
   try {
-    const resp = await fetch('/api/save', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state)
-    });
-    const res = await resp.json();
-    if (res.status === 'ok') {
-      showToast('✓ Sparat!');
+    const j = await apiPost('/api/save', state);
+    if (j.status === 'ok') {
+      if (!silent) showToast('✓ Sparat!');
       unsaved = false;
       document.getElementById('save-status').textContent = '';
     } else {
-      showToast('Fel: ' + res.message, true);
+      showToast('Fel: ' + j.message, true);
     }
   } catch(e) {
     showToast('Kunde inte spara – är servern igång?', true);
@@ -3579,16 +4404,10 @@ document.getElementById('course-par-input').addEventListener('input', e => {
 
 document.getElementById('save-btn').addEventListener('click', saveData);
 
-document.getElementById('login-submit').addEventListener('click', () => {
-  if (login(document.getElementById('login-pw').value)) {
-    hideLoginModal(); showToast('✓ Inloggad i 12 timmar');
-  } else {
-    document.getElementById('login-error').style.display = 'block';
-  }
-});
-document.getElementById('login-pw').addEventListener('keydown', e => {
-  if (e.key === 'Enter') document.getElementById('login-submit').click();
-});
+document.getElementById('login-submit').addEventListener('click', submitLogin);
+document.getElementById('login-username').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('login-pw').focus(); });
+document.getElementById('login-pw').addEventListener('keydown', e => { if (e.key === 'Enter') submitLogin(); });
+document.getElementById('new-password-confirm').addEventListener('keydown', e => { if (e.key === 'Enter') submitLogin(); });
 document.getElementById('login-cancel').addEventListener('click', hideLoginModal);
 document.getElementById('login-modal-overlay').addEventListener('click', e => {
   if (e.target.id === 'login-modal-overlay') hideLoginModal();
@@ -3614,21 +4433,34 @@ async function checkDbStatus() {
   } catch(e) {}
 }
 
+updateLoginUI();
 loadData();
 checkDbStatus();
+// Not logged in: ask straight away (once per visit). Logged in: ask about push until answered.
+if (!isLoggedIn()) {
+  if (!sessionStorage.getItem('gc_login_prompted')) {
+    sessionStorage.setItem('gc_login_prompted', '1');
+    setTimeout(showLoginModal, 400);
+  }
+} else {
+  setTimeout(maybeAskForPush, 600);
+}
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+  navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+    .then(() => ensurePushSubscription()).catch(() => {});
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ensurePushSubscription(); });
 
 // ══════════════════════════════════════════════
 //  AUTO POLL (sync between multiple users)
 // ══════════════════════════════════════════════
 setInterval(async () => {
-  if (unsaved) return;                          // don't overwrite local edits
+  if (unsaved || matUnsaved || scorePending.size) return;  // don't overwrite local edits
   if (document.hidden) return;                  // skip when tab is in background
+  if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#sub-view-admin')) return;
   try {
-    const resp = await fetch('/api/data');
+    const resp = await apiFetch(dataUrl());
     const fresh = await resp.json();
     if (JSON.stringify(fresh) === JSON.stringify(state)) return;
     state = fresh;
@@ -3640,7 +4472,8 @@ setInterval(async () => {
     updateSubtitle();
     applyLockUI();
     render();
-    if (activeTab !== 'current') renderHistoryView(activeTab);
+    if (activeTab === 'maraton') renderMaraton();
+    else if (activeTab !== 'current') renderHistoryView(activeTab);
   } catch(e) { /* silent — server might be momentarily unreachable */ }
 }, 10000);
 

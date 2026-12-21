@@ -1,4 +1,4 @@
-const CACHE = 'gc-v2';
+const CACHE = 'gc-v3'; // bumped: new login + scorecard page must not come from an old cache
 const SHELL = ['/'];
 
 self.addEventListener('install', e => {
@@ -28,5 +28,29 @@ self.addEventListener('fetch', e => {
         return resp;
       })
       .catch(() => caches.match(e.request))
+  );
+});
+
+// ── Push notifications ── payload {title, body, tag} from send_push() in app.py
+self.addEventListener('push', e => {
+  let payload = { title: 'Gentlemen Challenge', body: '' };
+  try { payload = e.data.json(); } catch (err) { /* keep default */ }
+  e.waitUntil(
+    self.registration.showNotification(payload.title || 'Gentlemen Challenge', {
+      body: payload.body || '',
+      tag: payload.tag,
+      icon: '/static/icons/icon-192.png',
+      badge: '/static/icons/icon-192.png',
+    })
+  );
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) { if ('focus' in c) return c.focus(); }
+      if (self.clients.openWindow) return self.clients.openWindow('/');
+    })
   );
 });

@@ -938,6 +938,10 @@
     .s4-drive-pick .target-chip { font-size:14px; padding:7px 13px; }
     .s4-drives-total { padding:6px 14px 2px; font-size:13px; line-height:1.9; }
     .s4-drive-count { display:inline-block; background:#f1f3f1; border-radius:10px; padding:1px 8px; margin-right:4px; white-space:nowrap; }
+    .s4-drive-count.done { background:#e8f5e9; color:#1b5e20; }
+    .s4-drive-ok { color:#2e7d32; font-weight:600; }
+    .s4-drive-warn { color:#e65100; font-weight:600; }
+    .s4-drive-bad { color:#c62828; font-weight:600; }
     .ok { color:#2e7d32; } .bad { color:#c62828; }
 
     /* ── Maraton ── */
@@ -3390,12 +3394,28 @@ function driveCounts(k) {
   return counts;
 }
 function shortName(p) { return (p.gc_name || p.namn).replace('Sir ', ''); }
-function driveTotalsHtml(k) {
+const MIN_DRIVES = 3;   // every player's tee shot must be used at least 3 times (more is fine)
+
+// Where the klan stands on the minimum: who still needs drives, and whether the holes left are enough.
+function driveStatus(k) {
   const c = driveCounts(k);
-  const total = Object.values(c).reduce((a, b) => a + b, 0);
-  return `<div class="s4-drives-total"><b>🏌️ Utslag totalt:</b> ${(k.spelare || []).map(p =>
-    `<span class="s4-drive-count">${esc(shortName(p))} <b>${c[p.namn]}</b></span>`).join(' ')}
-    ${total ? '' : '<span class="admin-muted">inga än</span>'}</div>`;
+  const left = (k.scramble_drives || Array(18).fill(null)).filter(n => !n).length;
+  const short = (k.spelare || []).map(p => ({ p, need: Math.max(0, MIN_DRIVES - c[p.namn]) })).filter(x => x.need);
+  const needed = short.reduce((a, x) => a + x.need, 0);
+  return { c, left, short, needed };
+}
+
+function driveTotalsHtml(k) {
+  const { c, left, short, needed } = driveStatus(k);
+  const hidden = !!k._hidden;   // another klan's holes 15–18 are hidden, so its count may be short
+  let note = '';
+  if (!short.length) note = '<span class="s4-drive-ok">✅ Alla har minst 3 utslag</span>';
+  else if (!hidden && needed > left) note = `<span class="s4-drive-bad">⚠️ Går inte längre att få ihop 3 utslag per person (${needed} behövs, ${left} hål kvar)</span>`;
+  else if (!hidden && needed === left) note = `<span class="s4-drive-warn">⚠️ Alla ${left} återstående utslag måste gå till: ${short.map(x => `${esc(shortName(x.p))} (${x.need})`).join(', ')}</span>`;
+  else if (!hidden) note = `<span class="admin-muted">Behöver fler: ${short.map(x => `${esc(shortName(x.p))} ${x.need}`).join(', ')} · ${left} hål kvar</span>`;
+  return `<div class="s4-drives-total"><b>🏌️ Utslag (minst 3 var):</b> ${(k.spelare || []).map(p =>
+    `<span class="s4-drive-count${c[p.namn] >= MIN_DRIVES ? ' done' : ''}">${esc(shortName(p))} <b>${c[p.namn]}</b>/${MIN_DRIVES}${c[p.namn] >= MIN_DRIVES ? ' ✓' : ''}</span>`).join(' ')}
+    <div>${note}</div></div>`;
 }
 
 function goToS4Hole(n) {

@@ -853,10 +853,15 @@ def _require_login(data):
     return user
 
 
-def _require_scramble_scorer(data):
-    """The 4-man scramble scorecard: admins, and accounts with scramble_scorer (Stefan)."""
+def _require_scramble_scorer(data, klan):
+    """The 4-man scramble scorecard: admins and accounts with scramble_scorer (Stefan), and only for
+    their own klan — David enters Selander, Jonas Norrby, Stefan Lyrinder."""
     user = _require_login(data)
-    if user is not None and not (user.get('is_admin') or user.get('scramble_scorer')):
+    if user is None:
+        return None
+    own = klan_of(data, user.get('player'))
+    if not (user.get('is_admin') or user.get('scramble_scorer')) or not klan or not own \
+            or own.get('id') != klan.get('id'):
         g.auth_status = 403
         return None
     return user
@@ -1135,13 +1140,13 @@ def score_scramble_hole():
     pushes = []
     with _data_lock:
         data = load_data()
-        if not _require_scramble_scorer(data):
+        klan = _klan_by_id(data, payload.get('klan'))
+        if not klan:
+            return _err('Okänd klan', 404)
+        if not _require_scramble_scorer(data, klan):
             return _auth_error()
         if data.get('locked'):
             return _err('Året är låst.', 403)
-        klan = next((k for k in data.get('klaner') or [] if k.get('id') == payload.get('klan')), None)
-        if not klan:
-            return _err('Okänd klan', 404)
         klan['scramble_holes'][h] = strokes
         recompute_klan(klan)
         # Like the singel scorecard: a hole's push waits until the klan moves on (scramble-hole-done);
@@ -1200,11 +1205,11 @@ def score_scramble_hole_done():
     pushes = []
     with _data_lock:
         data = load_data()
-        if not _require_scramble_scorer(data):
-            return _auth_error()
         klan = _klan_by_id(data, payload.get('klan'))
         if not klan:
             return _err('Okänd klan', 404)
+        if not _require_scramble_scorer(data, klan):
+            return _auth_error()
         pushes += _scramble_hole_pushes(data, klan, range(h))
         pushes += check_events(data)
         save_data(data)
@@ -1224,13 +1229,13 @@ def score_scramble_drive():
         return _err('Ogiltigt hål')
     with _data_lock:
         data = load_data()
-        if not _require_scramble_scorer(data):
-            return _auth_error()
-        if data.get('locked'):
-            return _err('Året är låst.', 403)
         klan = _klan_by_id(data, payload.get('klan'))
         if not klan:
             return _err('Okänd klan', 404)
+        if not _require_scramble_scorer(data, klan):
+            return _auth_error()
+        if data.get('locked'):
+            return _err('Året är låst.', 403)
         player = payload.get('player')
         if player is not None and player not in [p.get('namn') for p in klan.get('spelare') or []]:
             return _err('Spelaren är inte med i klanen')

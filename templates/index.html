@@ -1269,7 +1269,14 @@ function isLoggedIn() { return !!getSession(); }
 // re-checked server-side against the stored account.
 function isAdmin() { const s = getSession(); return !!(s && s.is_admin); }
 // Who may fill in the 4-man scramble: admins and accounts with scramble_scorer (Stefan) – not admin.
-function canScore4man() { const s = getSession(); return !!(s && (s.is_admin || s.scramble_scorer)); }
+// …and only for their own klan (David Selander, Jonas Norrby, Stefan Lyrinder).
+function canScore4man(klanId) {
+  const s = getSession();
+  if (!s || !(s.is_admin || s.scramble_scorer)) return false;
+  const own = myKlanId();
+  return !!own && (klanId === undefined || klanId === own);
+}
+function myKlanId() { const x = findPlayer(myPlayer()); return x ? x.klan.id : null; }
 function myPlayer() { const s = getSession(); return s ? s.player : null; }
 function myBoll() {
   const me = myPlayer();
@@ -3251,7 +3258,7 @@ function renderFyrMannScrambleTab(d) {
         const v = holes[i];
         const par = parseInt2(hh.par) || 4;
         const secret = hidden && i + 1 >= HIDDEN_FROM;
-        const inner = admin
+        const inner = canScore4man(k.id)
           ? `<input id="s4h-${ki}-${i}" inputmode="numeric" value="${Number.isInteger(v) ? v : ''}" onchange="setScrambleHole('${k.id}',${i + 1},this.value)">`
           : (secret ? '🤫' : (Number.isInteger(v) ? v : ''));
         return `<td class="${secret ? 'sc-c-hidden' : cellClass(v, par)}">${inner}</td>`;
@@ -3286,7 +3293,7 @@ function renderFyrMannScrambleTab(d) {
 
     el.innerHTML = `<main style="padding:16px 14px 60px;max-width:900px;margin:0 auto">
       <h2 style="margin-bottom:6px;font-size:18px">4-Man Scramble</h2>
-      <p class="admin-muted" style="margin:0 0 14px">${canScore4man() ? 'Fyll i lagets slag och vems utslag som användes hål för hål.' : 'David, Jonas och Stefan fyller i lagets slag och utslag hål för hål.'}
+      <p class="admin-muted" style="margin:0 0 14px">${canScore4man() ? 'Fyll i din klans slag och vems utslag som användes hål för hål.' : 'David (Selander), Jonas (Norrby) och Stefan (Lyrinder) fyller i sin klans slag och utslag hål för hål.'}
         ${state.holes_hidden ? ' 🤫 Hål 15–18 syns bara för den egna klanen tills de avslöjas.' : ''}</p>
       ${canScore4man() ? scrambleScorecardHtml() : ''}
       ${cards}
@@ -3321,7 +3328,7 @@ function liveScrambleHtml(d) {
 }
 
 function setScrambleHole(klanId, hole, value) {
-  if (!canScore4man()) return;
+  if (!canScore4man(klanId)) return;
   const k = state.klaner.find(x => x.id === klanId);
   const v = value === '' || value === null ? null : parseInt2(value);
   if (v !== null && (v < 1 || v > 15)) { showToast('Antal slag måste vara 1–15', true); render(); return; }
@@ -3349,9 +3356,7 @@ let s4Hole = 1;
 const touchedS4 = new Set();   // "klanId|hole" changed since the klan last left the hole
 
 function s4Klan() {
-  if (!s4KlanId || !state.klaner.some(k => k.id === s4KlanId)) {
-    s4KlanId = ((findPlayer(myPlayer()) || {}).klan || state.klaner[0] || {}).id;
-  }
+  s4KlanId = myKlanId();   // you only fill in your own klan
   return state.klaner.find(k => k.id === s4KlanId);
 }
 
@@ -3364,7 +3369,7 @@ function stepScrambleHole(klanId, hole, delta) {
 }
 
 function setScrambleDrive(klanId, hole, player) {
-  if (!canScore4man()) return;
+  if (!canScore4man(klanId)) return;
   const k = state.klaner.find(x => x.id === klanId);
   if (!Array.isArray(k.scramble_drives)) k.scramble_drives = Array(18).fill(null);
   const v = k.scramble_drives[hole - 1] === player ? null : player;   // tap again to clear
@@ -3421,13 +3426,11 @@ function scrambleScorecardHtml() {
   const v = holes[h - 1];
   const tag = scoreTag(v, par);
   const st = holeStats(holes);
-  const klanSelect = `<select onchange="finishS4Hole(s4KlanId,s4Hole);s4KlanId=this.value;render()">${state.klaner.map(x =>
-    `<option value="${esc(x.id)}" ${x.id === k.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
   const holeBtns = ch.map((hh, i) => `<button class="sc-hole-btn${i + 1 === h ? ' active' : ''}${Number.isInteger(holes[i]) ? ' done' : ''}"
       onclick="goToS4Hole(${i + 1})">${i + 1}</button>`).join('');
   const kid = esc(k.id);
   return `<div class="scorecard" style="margin-bottom:16px">
-    <div class="sc-head"><h2>📝 Scorekort 4-mannascramble</h2>${klanSelect}</div>
+    <div class="sc-head"><h2>📝 Scorekort 4-mannascramble – ${esc(k.name)}</h2></div>
     <div class="sc-holes">${holeBtns}</div>
     <div class="sc-current">
       <button class="sc-nav" onclick="goToS4Hole(Math.max(1,s4Hole-1))">◀</button>

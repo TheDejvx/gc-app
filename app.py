@@ -409,6 +409,9 @@ def ensure_fields(data):
         if not isinstance(klan.get('scramble_holes'), list):
             klan['scramble_holes'] = [None] * HOLES
             changed = True
+        if not isinstance(klan.get('scramble_drives'), list):   # whose tee shot was used, per hole
+            klan['scramble_drives'] = [None] * HOLES
+            changed = True
         for p in klan.get('spelare') or []:
             if not isinstance(p.get('holes'), list):
                 p['holes'] = [None] * HOLES
@@ -504,9 +507,12 @@ def public_view(data, viewer=None, admin_reveal=False):
                 holes = k.get('scramble_holes') or [None] * HOLES
                 if any(isinstance(holes[i], int) for i in HIDDEN_HOLES):
                     k['_hidden_played'] = sum(1 for i in HIDDEN_HOLES if isinstance(holes[i], int))
+                drives = list(k.get('scramble_drives') or [None] * HOLES)
                 for i in HIDDEN_HOLES:
                     holes[i] = None
+                    drives[i] = None
                 k['scramble_holes'] = holes
+                k['scramble_drives'] = drives
                 k['klan_scramble_gross'] = None
                 k['_hidden'] = True
     return out
@@ -955,7 +961,7 @@ def save():
             if not isinstance(klan, dict) or klan.get('id') != old_k.get('id') \
                     or len(klan.get('spelare') or []) != len(old_k.get('spelare') or []):
                 return _err('Klanerna matchar inte – ladda om.', 409)
-            for key in ('scramble_holes', 'klan_scramble_gross', 'klan_slag', '_hidden', '_hidden_played'):
+            for key in ('scramble_holes', 'scramble_drives', 'klan_scramble_gross', 'klan_slag', '_hidden', '_hidden_played'):
                 if key in old_k:
                     klan[key] = old_k[key]
                 else:
@@ -974,6 +980,8 @@ def save():
             for u in incoming.get('users') or []:
                 if u.get('player') == old:
                     u['player'] = new
+            for k in incoming.get('klaner') or []:
+                k['scramble_drives'] = [new if nm == old else nm for nm in k.get('scramble_drives') or [None] * HOLES]
         pushes = check_events(incoming)
         save_data(incoming)
     queue_pushes(pushes)
@@ -1118,8 +1126,27 @@ def score_scramble_hole():
             return _err('Okänd klan', 404)
         klan['scramble_holes'][h] = strokes
         recompute_klan(klan)
-        par = int(course_holes(data)[h].get('par') or 4)
-        label = score_label(strokes, par, bogeys=True) if strokes is not None else None
+        # Like the singel scorecard: a hole's push waits until the klan moves on (scramble-hole-done);
+        # entering a later hole counts as moving on.
+        pushes += _scramble_hole_pushes(data, klan, range(h))
+        if klan.get('klan_scramble_gross') is None:   # a finished round waits for "Runda klar"
+            pushes += check_events(data)
+        save_data(data)
+        result = {'status': 'ok', 'scramble_holes': klan['scramble_holes'], 'klan_scramble_gross': klan.get('klan_scramble_gross')}
+    queue_pushes(pushes)
+    return jsonify(result)
+
+
+def _scramble_hole_pushes(data, klan, holes):
+    """4-man pushes (birdie … HIO and bogey … trippelbogey) for the given hole indexes, once each."""
+    pushes = []
+    ch = course_holes(data)
+    for h in holes:
+        strokes = (klan.get('scramble_holes') or [None] * HOLES)[h]
+        if strokes is None:
+            continue
+        par = int(ch[h].get('par') or 4)
+        label = score_label(strokes, par, bogeys=True)
         if label and _notify_once(data, f'4manscore:{data.get("year")}:{klan["id"]}:{h + 1}:{label}'):
             title, word = SCORE_LABELS[label]
             hidden = h in HIDDEN_HOLES and not data.get('holes_revealed')
@@ -1135,10 +1162,63 @@ def score_scramble_hole():
                 'tag': f'4manscore-{klan["id"]}-{h + 1}',
                 'usernames': users_for_players(data, members) if hidden else None,
             })
+    return pushes
+
+
+def _klan_by_id(data, klan_id):
+    return next((k for k in data.get('klaner') or [] if k.get('id') == klan_id), None)
+
+
+@app.route('/api/score/scramble-hole-done', methods=['POST'])
+def score_scramble_hole_done():
+    """The klan has left a hole of the 4-man scramble: send that hole's push (and earlier ones not sent)."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        h = int(payload.get('hole'))
+    except (TypeError, ValueError):
+        return _err('Ogiltigt hål')
+    if not 1 <= h <= HOLES:
+        return _err('Ogiltigt hål')
+    pushes = []
+    with _data_lock:
+        data = load_data()
+        if not _require_admin(data):
+            return _auth_error()
+        klan = _klan_by_id(data, payload.get('klan'))
+        if not klan:
+            return _err('Okänd klan', 404)
+        pushes += _scramble_hole_pushes(data, klan, range(h))
         pushes += check_events(data)
         save_data(data)
-        result = {'status': 'ok', 'scramble_holes': klan['scramble_holes'], 'klan_scramble_gross': klan.get('klan_scramble_gross')}
     queue_pushes(pushes)
+    return jsonify({'status': 'ok', 'sent': len(pushes)})
+
+
+@app.route('/api/score/scramble-drive', methods=['POST'])
+def score_scramble_drive():
+    """Whose tee shot the klan used on one hole of the 4-man scramble (or null). Admin only."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        h = int(payload.get('hole')) - 1
+    except (TypeError, ValueError):
+        return _err('Ogiltigt hål')
+    if not 0 <= h < HOLES:
+        return _err('Ogiltigt hål')
+    with _data_lock:
+        data = load_data()
+        if not _require_admin(data):
+            return _auth_error()
+        if data.get('locked'):
+            return _err('Året är låst.', 403)
+        klan = _klan_by_id(data, payload.get('klan'))
+        if not klan:
+            return _err('Okänd klan', 404)
+        player = payload.get('player')
+        if player is not None and player not in [p.get('namn') for p in klan.get('spelare') or []]:
+            return _err('Spelaren är inte med i klanen')
+        klan['scramble_drives'][h] = player
+        save_data(data)
+        result = {'status': 'ok', 'scramble_drives': klan['scramble_drives']}
     return jsonify(result)
 
 
@@ -1442,6 +1522,7 @@ def admin_new_year():
             klan['klan_slag'] = None
             klan['klan_scramble_gross'] = None
             klan['scramble_holes'] = [None] * HOLES
+            klan['scramble_drives'] = [None] * HOLES
             for p in klan.get('spelare') or []:
                 p.update({'slag': None, 'skytte': None, 'dart': None,
                           'skytte_rounds': [None] * 4, 'holes': [None] * HOLES})

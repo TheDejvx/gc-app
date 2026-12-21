@@ -934,6 +934,10 @@
     .admin-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
     .target-chip { border:1.5px solid #ccc; border-radius:16px; padding:4px 10px; font-size:12px; cursor:pointer; background:white; }
     .target-chip.on { background:#2e7d32; border-color:#2e7d32; color:white; }
+    .s4-drive-pick { padding:8px 14px 4px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13px; }
+    .s4-drive-pick .target-chip { font-size:14px; padding:7px 13px; }
+    .s4-drives-total { padding:6px 14px 2px; font-size:13px; line-height:1.9; }
+    .s4-drive-count { display:inline-block; background:#f1f3f1; border-radius:10px; padding:1px 8px; margin-right:4px; white-space:nowrap; }
     .ok { color:#2e7d32; } .bad { color:#c62828; }
 
     /* ── Maraton ── */
@@ -3273,14 +3277,16 @@ function renderFyrMannScrambleTab(d) {
                 <td class="stt-calc green">${k._kgolfScramble !== null ? k._kgolfScramble : '–'}</td>
               </tr></tbody>
             </table>
+            ${driveTotalsHtml(state.klaner[ki])}
           </div>
         </div>`;
     }).join('');
 
     el.innerHTML = `<main style="padding:16px 14px 60px;max-width:900px;margin:0 auto">
       <h2 style="margin-bottom:6px;font-size:18px">4-Man Scramble</h2>
-      <p class="admin-muted" style="margin:0 0 14px">${admin ? 'Fyll i lagets slag hål för hål.' : 'Admin fyller i lagets slag hål för hål.'}
+      <p class="admin-muted" style="margin:0 0 14px">${admin ? 'Fyll i lagets slag och vems utslag som användes hål för hål.' : 'Admin fyller i lagets slag och utslag hål för hål.'}
         ${state.holes_hidden ? ' 🤫 Hål 15–18 syns bara för den egna klanen tills de avslöjas.' : ''}</p>
+      ${admin ? scrambleScorecardHtml() : ''}
       ${cards}
       ${liveScrambleHtml(d)}
     </main>`;
@@ -3321,12 +3327,131 @@ function setScrambleHole(klanId, hole, value) {
   k.scramble_holes[hole - 1] = v;
   k.klan_scramble_gross = k.scramble_holes.every(Number.isInteger) ? k.scramble_holes.reduce((a, b) => a + b, 0) : null;
   render();
+  touchedS4.add(klanId + '|' + hole);
   const key = 's4|' + klanId + '|' + hole;
   scorePending.add(key);
-  apiPost('/api/score/scramble-hole', { klan: klanId, hole, strokes: v }).then(j => {
+  clearTimeout(_scoreTimers[key]);
+  const run = async () => {
+    delete _scoreRuns[key];
+    const j = await apiPost('/api/score/scramble-hole', { klan: klanId, hole, strokes: v });
+    scorePending.delete(key);
+    if (!j.ok) { showToast('⚠️ ' + (j.message || 'Kunde inte spara'), true); loadData(); }
+  };
+  _scoreRuns[key] = run;
+  _scoreTimers[key] = setTimeout(run, 400);
+}
+
+// ── 4-mannascramble: scorekort som i singeln (admin) ──
+let s4KlanId = null;
+let s4Hole = 1;
+const touchedS4 = new Set();   // "klanId|hole" changed since the klan last left the hole
+
+function s4Klan() {
+  if (!s4KlanId || !state.klaner.some(k => k.id === s4KlanId)) {
+    s4KlanId = ((findPlayer(myPlayer()) || {}).klan || state.klaner[0] || {}).id;
+  }
+  return state.klaner.find(k => k.id === s4KlanId);
+}
+
+function stepScrambleHole(klanId, hole, delta) {
+  const k = state.klaner.find(x => x.id === klanId);
+  const par = parseInt2(courseHoles()[hole - 1].par) || 4;
+  const cur = (k.scramble_holes || [])[hole - 1];
+  let next = Number.isInteger(cur) ? cur + delta : (delta > 0 ? par : par - 1);
+  setScrambleHole(klanId, hole, Math.max(1, Math.min(15, next)));
+}
+
+function setScrambleDrive(klanId, hole, player) {
+  if (!isAdmin()) return;
+  const k = state.klaner.find(x => x.id === klanId);
+  if (!Array.isArray(k.scramble_drives)) k.scramble_drives = Array(18).fill(null);
+  const v = k.scramble_drives[hole - 1] === player ? null : player;   // tap again to clear
+  k.scramble_drives[hole - 1] = v;
+  render();
+  const key = 's4d|' + klanId + '|' + hole;
+  scorePending.add(key);
+  apiPost('/api/score/scramble-drive', { klan: klanId, hole, player: v }).then(j => {
     scorePending.delete(key);
     if (!j.ok) { showToast('⚠️ ' + (j.message || 'Kunde inte spara'), true); loadData(); }
   });
+}
+
+function driveCounts(k) {
+  const counts = {};
+  (k.spelare || []).forEach(p => { counts[p.namn] = 0; });
+  (k.scramble_drives || []).forEach(n => { if (n && n in counts) counts[n]++; });
+  return counts;
+}
+function shortName(p) { return (p.gc_name || p.namn).replace('Sir ', ''); }
+function driveTotalsHtml(k) {
+  const c = driveCounts(k);
+  const total = Object.values(c).reduce((a, b) => a + b, 0);
+  return `<div class="s4-drives-total"><b>🏌️ Utslag totalt:</b> ${(k.spelare || []).map(p =>
+    `<span class="s4-drive-count">${esc(shortName(p))} <b>${c[p.namn]}</b></span>`).join(' ')}
+    ${total ? '' : '<span class="admin-muted">inga än</span>'}</div>`;
+}
+
+function goToS4Hole(n) {
+  const old = s4Hole;
+  s4Hole = n;
+  render();
+  if (n !== old) finishS4Hole(s4KlanId, old);
+}
+
+async function finishS4Hole(klanId, hole) {
+  const tk = klanId + '|' + hole;
+  if (!touchedS4.has(tk)) { if (hole === 18) showToast('✅ Rundan är sparad'); return; }
+  touchedS4.delete(tk);
+  await Promise.all(Object.keys(_scoreRuns).map(k => { clearTimeout(_scoreTimers[k]); return _scoreRuns[k](); }));
+  const j = await apiPost('/api/score/scramble-hole-done', { klan: klanId, hole });
+  if (!j.ok) { touchedS4.add(tk); showToast('⚠️ ' + (j.message || 'Kunde inte skicka notiser'), true); return; }
+  if (hole === 18) showToast('✅ Rundan är sparad');
+}
+
+function scrambleScorecardHtml() {
+  const k = s4Klan();
+  if (!k) return '';
+  const ch = courseHoles();
+  const h = s4Hole;
+  const par = parseInt2(ch[h - 1].par) || 4;
+  const holes = k.scramble_holes || Array(18).fill(null);
+  const drives = k.scramble_drives || Array(18).fill(null);
+  const v = holes[h - 1];
+  const tag = scoreTag(v, par);
+  const st = holeStats(holes);
+  const klanSelect = `<select onchange="finishS4Hole(s4KlanId,s4Hole);s4KlanId=this.value;render()">${state.klaner.map(x =>
+    `<option value="${esc(x.id)}" ${x.id === k.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  const holeBtns = ch.map((hh, i) => `<button class="sc-hole-btn${i + 1 === h ? ' active' : ''}${Number.isInteger(holes[i]) ? ' done' : ''}"
+      onclick="goToS4Hole(${i + 1})">${i + 1}</button>`).join('');
+  const kid = esc(k.id);
+  return `<div class="scorecard" style="margin-bottom:16px">
+    <div class="sc-head"><h2>📝 Scorekort 4-mannascramble</h2>${klanSelect}</div>
+    <div class="sc-holes">${holeBtns}</div>
+    <div class="sc-current">
+      <button class="sc-nav" onclick="goToS4Hole(Math.max(1,s4Hole-1))">◀</button>
+      <div class="sc-title">Hål ${h}<span class="sc-sub">Par ${par} · Index ${ch[h - 1].index}</span></div>
+      <button class="sc-nav" onclick="goToS4Hole(Math.min(18,s4Hole+1))">▶</button>
+    </div>
+    <div class="sc-row">
+      <div class="sc-name"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${k.color}"></span>${esc(k.name)}
+        ${tag ? `<span class="sc-badge sc-tag-${tag[0]}">${tag[1]}</span>` : ''}
+        <small>${st.played ? `${fmtToPar(st.toPar)} · ${st.strokes} slag · ${st.played} hål` : 'Inga hål än'}</small></div>
+      <div class="sc-step">
+        <button class="sc-clear" title="Rensa" onclick="setScrambleHole('${kid}',${h},null)">✕</button>
+        <button onclick="stepScrambleHole('${kid}',${h},-1)">−</button>
+        <div class="sc-val${Number.isInteger(v) ? '' : ' empty'}">${Number.isInteger(v) ? v : '–'}</div>
+        <button onclick="stepScrambleHole('${kid}',${h},1)">+</button>
+      </div>
+    </div>
+    <div class="s4-drive-pick"><span class="admin-muted">Vems utslag?</span>
+      ${(k.spelare || []).map(p => `<span class="target-chip ${drives[h - 1] === p.namn ? 'on' : ''}"
+        onclick="setScrambleDrive('${kid}',${h},'${esc(p.namn)}')">${esc(shortName(p))}</span>`).join(' ')}</div>
+    ${driveTotalsHtml(k)}
+    <div style="padding:10px 14px">${h < 18
+      ? `<button class="admin-btn allow-view" style="width:100%;padding:12px;font-size:16px" onclick="goToS4Hole(${h + 1})">Nästa hål ▶</button>`
+      : `<button class="admin-btn allow-view" style="width:100%;padding:12px;font-size:16px" onclick="finishS4Hole('${kid}',18)">✅ Runda klar</button>`}</div>
+    <div class="sc-note">Sparas direkt när du trycker. Notiser går ut när ni går vidare till nästa hål.</div>
+  </div>`;
 }
 
 // ══════════════════════════════════════════════

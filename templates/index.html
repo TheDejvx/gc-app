@@ -3282,8 +3282,34 @@ function renderFyrMannScrambleTab(d) {
       <p class="admin-muted" style="margin:0 0 14px">${admin ? 'Fyll i lagets slag hål för hål.' : 'Admin fyller i lagets slag hål för hål.'}
         ${state.holes_hidden ? ' 🤫 Hål 15–18 syns bara för den egna klanen tills de avslöjas.' : ''}</p>
       ${cards}
+      ${liveScrambleHtml(d)}
     </main>`;
   });
+}
+
+// Livescore for the 4-man scramble, net to par with the klan's spelhandicap spread by hole index.
+function liveScrambleHtml(d) {
+  const rows = d.klaner.map((k, ki) => {
+    const holes = state.klaner[ki].scramble_holes || [];
+    const st = holeStats(holes);
+    st.net = netToPar(holes, k._kslope);
+    return { k, st, hidden: !!state.klaner[ki]._hidden };
+  }).filter(r => r.st.played);
+  if (!rows.length) return '';
+  rows.sort((a, b) => a.st.net - b.st.net || b.st.played - a.st.played);
+  return `<div class="results-card" style="margin-top:4px">
+    <h2>⛳ Livescore 4-mannascramble (netto)</h2>
+    <table class="res-table live-lb"><thead><tr><th>#</th><th class="left">Klan</th><th>Netto</th><th>Brutto</th><th>Hål</th><th>SHcp</th><th>Golf p</th></tr></thead>
+    <tbody>${rows.map((r, i) => {
+      return `<tr><td>${i + 1}</td>
+        <td class="left"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${r.k.color};margin-right:5px"></span>${esc(r.k.name)}</td>
+        <td class="topar ${r.st.net < 0 ? 'under' : (r.st.net > 0 ? 'over' : '')}">${fmtToPar(r.st.net)}${r.hidden ? ' <span title="Hål 15–18 är dolda">🤫</span>' : ''}</td>
+        <td>${fmtToPar(r.st.toPar)}</td>
+        <td>${r.st.played === 18 ? 'F' : (r.hidden && r.st.played >= 14 ? '14+' : r.st.played)}</td>
+        <td>${r.k._kslope ?? '–'}</td><td>${r.k._kgolfScramble ?? '–'}</td></tr>`;
+    }).join('')}</tbody></table>
+    <div class="sc-note" style="padding:6px 0 0">Netto = slag minus klanens handicapslag på hålet (spelhandicap fördelat efter hålets index).${state.holes_hidden ? ' Andra klaners hål 15–18 räknas inte förrän de avslöjas.' : ''}</div>
+  </div>`;
 }
 
 function setScrambleHole(klanId, hole, value) {

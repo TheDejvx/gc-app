@@ -1252,14 +1252,14 @@ function getSession() {
 function setSession(info, token) {
   localStorage.setItem(SESSION_KEY, JSON.stringify({
     username: info.username, display_name: info.display_name, player: info.player,
-    is_admin: !!info.is_admin, token, ts: Date.now() }));
+    is_admin: !!info.is_admin, scramble_scorer: !!info.scramble_scorer, token, ts: Date.now() }));
 }
 // The admin flag can change after login (Admin → "Gör till admin"): follow the server's account list.
 function syncSessionFromServer() {
   const sess = getSession();
   const me = sess && (state.users || []).find(u => u.username === sess.username);
-  if (me && !!me.is_admin !== !!sess.is_admin) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ ...sess, is_admin: !!me.is_admin }));
+  if (me && (!!me.is_admin !== !!sess.is_admin || !!me.scramble_scorer !== !!sess.scramble_scorer)) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ ...sess, is_admin: !!me.is_admin, scramble_scorer: !!me.scramble_scorer }));
     updateLoginUI();
   }
 }
@@ -1268,6 +1268,8 @@ function isLoggedIn() { return !!getSession(); }
 // The admin flag in the session only decides what the UI shows; every admin action is
 // re-checked server-side against the stored account.
 function isAdmin() { const s = getSession(); return !!(s && s.is_admin); }
+// Who may fill in the 4-man scramble: admins and accounts with scramble_scorer (Stefan) – not admin.
+function canScore4man() { const s = getSession(); return !!(s && (s.is_admin || s.scramble_scorer)); }
 function myPlayer() { const s = getSession(); return s ? s.player : null; }
 function myBoll() {
   const me = myPlayer();
@@ -3284,9 +3286,9 @@ function renderFyrMannScrambleTab(d) {
 
     el.innerHTML = `<main style="padding:16px 14px 60px;max-width:900px;margin:0 auto">
       <h2 style="margin-bottom:6px;font-size:18px">4-Man Scramble</h2>
-      <p class="admin-muted" style="margin:0 0 14px">${admin ? 'Fyll i lagets slag och vems utslag som användes hål för hål.' : 'Admin fyller i lagets slag och utslag hål för hål.'}
+      <p class="admin-muted" style="margin:0 0 14px">${canScore4man() ? 'Fyll i lagets slag och vems utslag som användes hål för hål.' : 'David, Jonas och Stefan fyller i lagets slag och utslag hål för hål.'}
         ${state.holes_hidden ? ' 🤫 Hål 15–18 syns bara för den egna klanen tills de avslöjas.' : ''}</p>
-      ${admin ? scrambleScorecardHtml() : ''}
+      ${canScore4man() ? scrambleScorecardHtml() : ''}
       ${cards}
       ${liveScrambleHtml(d)}
     </main>`;
@@ -3319,7 +3321,7 @@ function liveScrambleHtml(d) {
 }
 
 function setScrambleHole(klanId, hole, value) {
-  if (!isAdmin()) return;
+  if (!canScore4man()) return;
   const k = state.klaner.find(x => x.id === klanId);
   const v = value === '' || value === null ? null : parseInt2(value);
   if (v !== null && (v < 1 || v > 15)) { showToast('Antal slag måste vara 1–15', true); render(); return; }
@@ -3362,7 +3364,7 @@ function stepScrambleHole(klanId, hole, delta) {
 }
 
 function setScrambleDrive(klanId, hole, player) {
-  if (!isAdmin()) return;
+  if (!canScore4man()) return;
   const k = state.klaner.find(x => x.id === klanId);
   if (!Array.isArray(k.scramble_drives)) k.scramble_drives = Array(18).fill(null);
   const v = k.scramble_drives[hole - 1] === player ? null : player;   // tap again to clear
@@ -4333,11 +4335,13 @@ function renderAdminTab() {
   if (!adminHolesDraft) adminHolesDraft = courseHoles().map(h => ({ par: h.par, index: h.index }));
   const nBoll = Math.max(3, (state.bollar || []).length + 1);
   const userRows = ov.users.map(u => `<tr>
-      <td><b>${esc(u.display_name)}</b><br><span class="admin-muted">${esc(u.username)}${u.is_admin ? ' · admin' : ''}${u.player_missing ? ' · <span class="bad">spelaren finns inte i år</span>' : ''}</span></td>
+      <td><b>${esc(u.display_name)}</b><br><span class="admin-muted">${esc(u.username)}${u.is_admin ? ' · admin' : ''}${u.scramble_scorer && !u.is_admin ? ' · fyller i 4-man' : ''}${u.player_missing ? ' · <span class="bad">spelaren finns inte i år</span>' : ''}</span></td>
       <td>${u.must_change_password ? '<span class="admin-muted">Ej inloggad än</span>' : 'Inloggad ' + fmtTime(u.last_login)}</td>
       <td>${u.push_subscription_count ? `<span class="ok">🔔 ${u.push_subscription_count}</span>` : '<span class="admin-muted">ingen push</span>'}</td>
       <td>${u.username === (getSession() || {}).username ? '' : `<button class="admin-btn secondary" style="padding:4px 8px;font-size:12px"
-        onclick="adminSetAdmin('${esc(u.username)}',${!u.is_admin})">${u.is_admin ? 'Ta bort admin' : 'Gör till admin'}</button>`}</td>
+        onclick="adminSetAdmin('${esc(u.username)}',${!u.is_admin})">${u.is_admin ? 'Ta bort admin' : 'Gör till admin'}</button>`}
+        ${u.is_admin ? '' : `<button class="admin-btn secondary" style="padding:4px 8px;font-size:12px;margin-top:4px"
+        onclick="adminSetScrambleScorer('${esc(u.username)}',${!u.scramble_scorer})">${u.scramble_scorer ? 'Ta bort 4-man' : 'Får fylla i 4-man'}</button>`}</td>
     </tr>`).join('');
   const chips = [`<span class="target-chip ${adminTargets === 'all' ? 'on' : ''}" onclick="adminTargets='all';render()">Alla</span>`]
     .concat(ov.users.map(u => `<span class="target-chip ${Array.isArray(adminTargets) && adminTargets.includes(u.username) ? 'on' : ''}"
@@ -4449,6 +4453,13 @@ async function adminCreateUser(player) {
   alert(`Konto skapat för ${player}\n\nAnvändarnamn: ${j.username}\nLösenord: ${j.password}\n\nByts vid första inloggningen.`);
   adminOverview = null; render();
 }
+async function adminSetScrambleScorer(target_username, scramble_scorer) {
+  const j = await apiPost('/api/admin/set-scramble-scorer', { target_username, scramble_scorer });
+  if (!j.ok) { showToast('⚠️ ' + (j.message || 'Misslyckades'), true); return; }
+  showToast(scramble_scorer ? `✅ ${target_username} kan fylla i 4-mannascramblen` : `✅ ${target_username} kan inte längre fylla i 4-man`);
+  adminOverview = null; render();
+}
+
 async function adminSetAdmin(target_username, is_admin) {
   if (!confirm(is_admin ? `Göra ${target_username} till admin? Admin kan ändra allt i appen.` : `Ta bort admin för ${target_username}?`)) return;
   const j = await apiPost('/api/admin/set-admin', { target_username, is_admin });

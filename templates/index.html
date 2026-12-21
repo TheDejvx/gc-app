@@ -938,6 +938,9 @@
     .s4-drive-pick .target-chip { font-size:14px; padding:7px 13px; }
     .s4-drives-total { padding:6px 14px 2px; font-size:13px; line-height:1.9; }
     .s4-drive-count { display:inline-block; background:#f1f3f1; border-radius:10px; padding:1px 8px; margin-right:4px; white-space:nowrap; }
+    .s4-drive-pick.s4-missing { background:#fff3e0; border-radius:10px; margin:6px 10px 0; padding:8px 10px; }
+    .s4-drive-pick.s4-need { animation: s4shake .4s; }
+    @keyframes s4shake { 0%,100% { transform:translateX(0) } 25% { transform:translateX(-6px) } 75% { transform:translateX(6px) } }
     .s4-drive-count.done { background:#e8f5e9; color:#1b5e20; }
     .s4-drive-ok { color:#2e7d32; font-weight:600; }
     .s4-drive-warn { color:#e65100; font-weight:600; }
@@ -3418,14 +3421,30 @@ function driveTotalsHtml(k) {
     <div>${note}</div></div>`;
 }
 
+// A hole with a score can't be left before you've picked whose tee shot was used.
+function s4MissingDrive(hole) {
+  const k = s4Klan();
+  if (!k) return false;
+  return Number.isInteger((k.scramble_holes || [])[hole - 1]) && !(k.scramble_drives || [])[hole - 1];
+}
+function blockIfNoDrive(hole) {
+  if (!s4MissingDrive(hole)) return false;
+  showToast(`⚠️ Välj vems utslag ni använde på hål ${hole} innan du går vidare`, true);
+  const pick = document.querySelector('.s4-drive-pick');
+  if (pick) { pick.classList.remove('s4-need'); void pick.offsetWidth; pick.classList.add('s4-need'); }
+  return true;
+}
+
 function goToS4Hole(n) {
   const old = s4Hole;
+  if (n !== old && blockIfNoDrive(old)) return;
   s4Hole = n;
   render();
   if (n !== old) finishS4Hole(s4KlanId, old);
 }
 
 async function finishS4Hole(klanId, hole) {
+  if (hole === 18 && blockIfNoDrive(18)) return;
   const tk = klanId + '|' + hole;
   if (!touchedS4.has(tk)) { if (hole === 18) showToast('✅ Rundan är sparad'); return; }
   touchedS4.delete(tk);
@@ -3468,7 +3487,7 @@ function scrambleScorecardHtml() {
         <button onclick="stepScrambleHole('${kid}',${h},1)">+</button>
       </div>
     </div>
-    <div class="s4-drive-pick"><span class="admin-muted">Vems utslag?</span>
+    <div class="s4-drive-pick${s4MissingDrive(h) ? ' s4-missing' : ''}"><span class="${s4MissingDrive(h) ? 's4-drive-bad' : 'admin-muted'}">Vems utslag?${s4MissingDrive(h) ? ' (måste väljas)' : ''}</span>
       ${(k.spelare || []).map(p => `<span class="target-chip ${drives[h - 1] === p.namn ? 'on' : ''}"
         onclick="setScrambleDrive('${kid}',${h},'${esc(p.namn)}')">${esc(shortName(p))}</span>`).join(' ')}</div>
     ${driveTotalsHtml(k)}

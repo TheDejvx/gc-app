@@ -1145,9 +1145,9 @@
   <div id="login-modal">
     <div id="login-step-login">
       <h2>🔒 Logga in</h2>
-      <p>Användarnamn är ditt förnamn.</p>
+      <p>Användarnamn är ditt förnamn, t.ex. <b>David</b>. Första gången är lösenordet ditt efternamn, t.ex. <b>Selander</b>.</p>
       <label for="login-username">Användarnamn</label>
-      <input type="text" class="login-inp" id="login-username" autocapitalize="none" autocomplete="username" placeholder="förnamn">
+      <input type="text" class="login-inp" id="login-username" autocapitalize="words" autocomplete="username" placeholder="Förnamn">
       <label for="login-pw">Lösenord</label>
       <input type="password" class="login-inp" id="login-pw" placeholder="Lösenord" autocomplete="current-password">
     </div>
@@ -1158,6 +1158,10 @@
       <input type="password" class="login-inp" id="new-password" placeholder="Minst 6 tecken" autocomplete="new-password">
       <label for="new-password-confirm">Bekräfta nytt lösenord</label>
       <input type="password" class="login-inp" id="new-password-confirm" placeholder="Upprepa lösenordet" autocomplete="new-password">
+    </div>
+    <div id="login-step-push" style="display:none">
+      <h2>🔔 Pushnotiser</h2>
+      <p id="push-step-text">Slå på pushnotiser så får du birdies, ledarbyten och resultat direkt i mobilen.</p>
     </div>
     <div id="login-error"></div>
     <button id="login-submit">Logga in</button>
@@ -1305,8 +1309,65 @@ function updateLoginUI() {
 function renderLoginStep() {
   document.getElementById('login-step-login').style.display = loginStep === 'login' ? '' : 'none';
   document.getElementById('login-step-change').style.display = loginStep === 'change' ? '' : 'none';
-  document.getElementById('login-submit').textContent = loginStep === 'login' ? 'Logga in' : 'Spara lösenord';
-  document.getElementById('login-cancel').style.display = loginStep === 'change' ? 'none' : '';
+  document.getElementById('login-step-push').style.display = loginStep === 'push' ? '' : 'none';
+  const submit = document.getElementById('login-submit');
+  submit.style.display = '';
+  submit.textContent = { login: 'Logga in', change: 'Spara lösenord', push: '🔔 Slå på pushnotiser' }[loginStep];
+  const cancel = document.getElementById('login-cancel');
+  cancel.style.display = loginStep === 'change' ? 'none' : '';
+  cancel.textContent = loginStep === 'push' ? 'Fortsätt' : 'Avbryt';
+  if (loginStep === 'push') {
+    const st = pushState();
+    const txt = document.getElementById('push-step-text');
+    if (st === 'needs-install') {
+      txt.innerHTML = 'På iPhone fungerar pushnotiser bara när appen är tillagd på hemskärmen:<br><b>Dela-knappen → Lägg till på hemskärmen</b>, öppna appen därifrån och logga in igen.';
+      submit.style.display = 'none';
+    } else if (st === 'denied') {
+      txt.innerHTML = 'Notiser är avstängda för appen. Slå på dem i telefonens inställningar (Inställningar → Notiser) och öppna appen igen.';
+      submit.style.display = 'none';
+    } else if (st === 'unsupported') {
+      txt.textContent = 'Den här webbläsaren stöder inte pushnotiser.';
+      submit.style.display = 'none';
+    } else {
+      txt.textContent = 'Slå på pushnotiser så får du birdies, ledarbyten och resultat direkt i mobilen. Tryck på knappen och välj "Tillåt".';
+    }
+  }
+}
+// 'ask' | 'granted' | 'denied' | 'needs-install' (iPhone, not added to the home screen) | 'unsupported'
+function pushState() {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    return ios && !standalone ? 'needs-install' : 'unsupported';
+  }
+  if (Notification.permission === 'granted') return 'granted';
+  if (Notification.permission === 'denied') return 'denied';
+  return 'ask';
+}
+function showPushStep() {
+  loginStep = 'push';
+  document.getElementById('login-error').style.display = 'none';
+  renderLoginStep();
+  document.getElementById('login-modal-overlay').classList.add('visible');
+}
+// Logged-in users who haven't answered the notification question get it on every app open.
+function maybeAskForPush() {
+  if (!isLoggedIn()) return;
+  const st = pushState();
+  if (st === 'ask' || st === 'needs-install') showPushStep();
+}
+async function submitPushStep() {
+  // requestPermission() must run straight from the tap (iOS refuses it otherwise) — it's the
+  // first await in subscribeToPush().
+  await subscribeToPush(true);
+  const st = pushState();
+  if (st === 'granted') {
+    loginStep = 'login';
+    document.getElementById('login-modal-overlay').classList.remove('visible');
+    showToast('🔔 Pushnotiser är påslagna');
+  } else {
+    renderLoginStep();
+  }
 }
 function showLoginModal() {
   loginStep = 'login'; pendingLogin = null;
@@ -1319,6 +1380,7 @@ function showLoginModal() {
 }
 function hideLoginModal() {
   if (loginStep === 'change') return; // a forced password change can't be dismissed
+  loginStep = 'login';
   document.getElementById('login-modal-overlay').classList.remove('visible');
 }
 function loginError(msg) {
@@ -1327,6 +1389,7 @@ function loginError(msg) {
 }
 async function submitLogin() {
   if (loginStep === 'change') return submitChangePassword();
+  if (loginStep === 'push') return submitPushStep();
   const username = document.getElementById('login-username').value.trim();
   const password = document.getElementById('login-pw').value;
   document.getElementById('login-error').style.display = 'none';
@@ -1369,7 +1432,8 @@ function finishLogin(info, token) {
   updateLoginUI();
   showToast('✓ Inloggad som ' + (info.display_name || info.username));
   loadData();
-  subscribeToPush();
+  if (pushState() === 'granted') subscribeToPush(false);
+  else if (pushState() !== 'unsupported') showPushStep(); // right after login: always explain, even if blocked
 }
 
 // ── Push notifications ──
@@ -4372,6 +4436,15 @@ async function checkDbStatus() {
 updateLoginUI();
 loadData();
 checkDbStatus();
+// Not logged in: ask straight away (once per visit). Logged in: ask about push until answered.
+if (!isLoggedIn()) {
+  if (!sessionStorage.getItem('gc_login_prompted')) {
+    sessionStorage.setItem('gc_login_prompted', '1');
+    setTimeout(showLoginModal, 400);
+  }
+} else {
+  setTimeout(maybeAskForPush, 600);
+}
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/service-worker.js', { scope: '/' })

@@ -388,7 +388,10 @@ def _first_last(namn):
     parts = (namn or '').strip().split()
     if not parts:
         return '', ''
-    return parts[0].lower(), (' '.join(parts[1:]) or parts[0]).lower().replace(' ', '')
+    cap = lambda w: w[:1].upper() + w[1:]
+    # Username = first name, starting password = surname, both with a capital first letter
+    # ("David" / "Selander"). Usernames are matched case-insensitively, passwords are not.
+    return cap(parts[0]), cap((''.join(parts[1:]) or parts[0]))
 
 
 def ensure_fields(data):
@@ -415,17 +418,17 @@ def ensure_fields(data):
         changed = True
     if 'users' not in data:
         # First run: one account per player on this year's roster. Username = first name,
-        # starting password = surname in lower case; must be changed at the first login.
+        # starting password = surname (both capitalised); must be changed at the first login.
         users = []
         for klan in data.get('klaner') or []:
             for p in klan.get('spelare') or []:
                 first, last = _first_last(p.get('namn'))
-                if not first or any(u['username'] == first for u in users):
+                if not first or any(u['username'].lower() == first.lower() for u in users):
                     continue
                 users.append({
                     'username': first, 'display_name': p.get('namn'), 'player': p.get('namn'),
                     'password_hash': generate_password_hash(last), 'must_change_password': True,
-                    'is_admin': first == 'david',
+                    'is_admin': first.lower() == 'david',
                 })
         data['users'] = users
         changed = True
@@ -1209,7 +1212,7 @@ def admin_create_user():
         if not _find_player(data, player)[1]:
             return _err('Okänd spelare', 404)
         first, last = _first_last(player)
-        username = (payload.get('username') or first).strip().lower()
+        username = (payload.get('username') or first).strip()
         password = (payload.get('password') or last).strip()
         if not username or not password:
             return _err('Användarnamn och lösenord krävs')
